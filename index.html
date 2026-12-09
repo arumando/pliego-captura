@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pliego Captura</title>
+<meta name="description" content="Captura de ejemplares de herbario en Darwin Core: fotografía, transcripción verbatim de la etiqueta, validación inmediata, revisión, métricas y exportación para Symbiota y GBIF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo tranquila, para horas de captura frente a un pliego.
+   IDEA: la estación de captura del herbario; la etiqueta impresa se arma mientras escribes.
+   PICTURE: foto del pliego con zoom y, debajo, la etiqueta de herbario en vivo (serif).
+   COLOUR/TYPE: blanco de papel, tinta verde-negra, verde pliego como único acento; ámbar y rojo solo para avisos. IBM Plex Sans en la interfaz, Source Serif 4 en la etiqueta.
+   LAYOUT: lista | formulario | foto+etiqueta; en móvil se apilan con pestañas. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f7f8f5,#121512);
+  --panel:light-dark(#ffffff,#1a1e1a);
+  --ink:light-dark(#18201a,#e4e8e2);
+  --muted:light-dark(#5d675f,#9aa49b);
+  --line:light-dark(#dde2da,#2c332c);
+  --accent:light-dark(#2f6b45,#7fbf92);
+  --accent-ink:light-dark(#ffffff,#0f1a12);
+  --accent-soft:light-dark(#e6efe8,#1f2c22);
+  --warn:light-dark(#8f5a00,#e0b15a);
+  --warn-soft:light-dark(#fbf1de,#2e2615);
+  --err:light-dark(#a8322a,#f08a7f);
+  --err-soft:light-dark(#fbe7e4,#331c19);
+  --label:light-dark(#fffdf6,#f3efe2);
+  --label-ink:#1d1d1a;
+  --r:6px;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* barra */
+header{display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand b{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.brand span{color:var(--muted);font-size:13px}
+nav{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:2px}
+nav button{border:0;background:none;padding:6px 14px;border-radius:4px;cursor:pointer;color:var(--muted)}
+nav button[aria-current=page]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 14px;border-radius:var(--r);cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* captura: tres columnas */
+main{height:calc(100% - 59px)}
+.view{display:none;height:100%}
+.view.on{display:grid}
+#v-captura{grid-template-columns:270px minmax(0,1fr) minmax(320px,430px)}
+.col{overflow:auto;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+
+/* lista */
+.list-head{position:sticky;top:0;background:var(--bg);padding:12px;border-bottom:1px solid var(--line);z-index:1}
+.list-head input{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:2px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.chip[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.count{font-size:12.5px;color:var(--muted);margin-top:8px}
+ul.recs{list-style:none;margin:0;padding:0}
+ul.recs li button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 12px 10px 14px;cursor:pointer;position:relative}
+ul.recs li button:hover{background:var(--panel)}
+ul.recs li button[aria-current=true]{background:var(--accent-soft)}
+ul.recs li button[aria-current=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.r-cat{font-weight:600;font-variant-numeric:tabular-nums;font-size:13.5px;display:flex;gap:6px;align-items:center}
+.r-name{font-style:italic;font-family:"Source Serif 4",Georgia,serif;font-size:15px;line-height:1.25;margin:1px 0}
+.r-sub{font-size:12.5px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.borrador{background:var(--line);box-shadow:inset 0 0 0 1px var(--muted)}
+.dot.capturado{background:var(--warn)}
+.dot.revisado{background:var(--accent)}
+.flag{font-size:11.5px;font-weight:500;color:var(--warn)}
+.empty{padding:28px 18px;color:var(--muted);font-size:14px}
+
+/* formulario */
+form{padding:18px 26px 96px;max-width:760px}
+.form-top{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.form-top h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;margin-right:auto}
+.status{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+fieldset{border:0;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0 0}
+legend{font-weight:600;font-size:14px;padding-right:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:6px}
+.f{display:flex;flex-direction:column;gap:3px}
+.f.w{grid-column:1/-1}
+.f label{font-size:13px;color:var(--muted)}
+.f label .req{color:var(--err)}
+.f input,.f textarea,.f select{padding:7px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-size:15px;width:100%}
+.f textarea{min-height:58px;resize:vertical}
+.f input.sci{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:16px}
+.f .row{display:flex;gap:6px}
+.f .row input{flex:1}
+.f .help{font-size:12px;color:var(--muted)}
+.f.has-warn input,.f.has-warn textarea{border-color:var(--warn)}
+.f.has-err input,.f.has-err textarea{border-color:var(--err)}
+.msg{font-size:12.5px;padding:3px 8px;border-radius:4px;margin-top:2px}
+.msg.aviso{background:var(--warn-soft);color:var(--warn)}
+.msg.error{background:var(--err-soft);color:var(--err)}
+.msg.ok{background:var(--accent-soft);color:var(--accent)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.private{background:var(--warn-soft);border-radius:var(--r);padding:12px 14px;margin-top:12px}
+.private p{margin:0 0 8px;font-size:13px;color:var(--warn)}
+.savebar{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 26px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 -26px}
+.savebar .t{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+kbd{font:12px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--muted)}
+
+/* foto + etiqueta */
+.side{padding:16px;display:flex;flex-direction:column;gap:16px;background:var(--bg)}
+.photo{border:1px dashed var(--muted);border-radius:var(--r);background:var(--panel);aspect-ratio:3/4;max-height:52vh;width:100%;position:relative;overflow:auto;display:grid;place-items:center;text-align:center}
+.photo.has{border-style:solid;border-color:var(--line);display:block;cursor:zoom-in}
+.photo.has.z{cursor:zoom-out}
+.photo img{display:block;width:100%;height:100%;object-fit:contain}
+.photo.z img{width:260%;height:auto;max-width:none;object-fit:initial}
+.photo .ph{padding:24px;color:var(--muted);font-size:14px}
+.photo .ph strong{display:block;color:var(--ink);font-weight:500;margin-bottom:4px}
+.photo-actions{display:flex;gap:6px;flex-wrap:wrap}
+.lbl{background:var(--label);color:var(--label-ink);border:1px solid #d9d3c2;padding:16px 18px 14px;font-family:"Source Serif 4",Georgia,serif;font-size:13.5px;line-height:1.4;box-shadow:0 1px 0 #cfc8b4}
+.lbl .h{text-align:center;font-size:11.5px;letter-spacing:.04em;border-bottom:1px solid #b9b19c;padding-bottom:6px;margin-bottom:8px}
+.lbl .h b{display:block;font-size:13px;letter-spacing:.06em;font-weight:600}
+.lbl .fam{font-variant:small-caps;letter-spacing:.04em}
+.lbl .sp{font-size:16px;margin:2px 0 6px}
+.lbl .sp i{font-style:italic}
+.lbl p{margin:0 0 5px}
+.lbl .foot{display:flex;justify-content:space-between;border-top:1px solid #b9b19c;margin-top:8px;padding-top:5px;font-size:12px}
+.lbl .blank{color:#9a9381}
+.cap{font-size:12px;color:var(--muted);margin:-8px 0 0}
+
+/* avance */
+#v-avance,#v-practica,#v-guia{overflow:auto;display:none}
+#v-avance.on,#v-practica.on,#v-guia.on{display:block}
+.steps{display:flex;gap:6px;list-style:none;padding:0;margin:12px 0 2px;flex-wrap:wrap}
+.steps button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:3px 12px 3px 3px;display:flex;gap:7px;align-items:center;cursor:pointer;font-size:13.5px;color:var(--muted);min-height:32px}
+.sn{width:24px;height:24px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:inline-grid;place-items:center;font-size:12px;font-weight:600;flex:none;color:var(--ink)}
+.steps button[aria-current=step]{border-color:var(--accent);color:var(--ink)}
+.steps button[aria-current=step] .sn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.wd{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.mode{font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.mode input{accent-color:var(--accent)}
+.tip{background:var(--accent-soft);border-radius:var(--r);padding:9px 12px;font-size:14px;margin:6px 0 4px;max-width:68ch}
+details.more{margin-top:14px}
+details.more summary{cursor:pointer;color:var(--accent);font-size:14px;padding:4px 0}
+ul.issues{list-style:none;padding:0;margin:10px 0 0}
+ul.issues li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.side-b{display:flex;flex-direction:column;gap:16px}
+.fhelp{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;font-size:14px}
+.fhelp h3{margin:0 0 4px;font-size:14.5px;font-weight:600}
+.fhelp p{margin:0 0 6px}
+.fhelp .ex{font-family:"Source Serif 4",Georgia,serif;background:var(--label);color:var(--label-ink);padding:6px 9px;border-radius:4px;border:1px solid #d9d3c2;margin:0}
+.guide-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+svg.pliego{width:100%;height:auto;max-height:80vh}
+.pliego .sheet{fill:#fbfaf3;stroke:#c9c2ad}
+.pliego .plant path{stroke:#4f6b3a}
+.pliego .leaf ellipse{fill:#6f8d4f;stroke:#4f6b3a}
+.pliego .flower circle{fill:#c9a227;stroke:#8f7316}
+.pliego .strap rect{fill:#e9e4d2;stroke:#b7ae93}
+.pliego .paper,.pliego .env{fill:#fffef8;stroke:#8f8770}
+.pliego .envf{fill:none;stroke:#8f8770}
+.pliego .bar path{stroke:#1d1d1a}
+.pliego .ln{stroke:#8f8770;stroke-width:2}
+.pliego .num circle{fill:var(--accent)}
+.pliego .num text{fill:var(--accent-ink);font:600 16px "IBM Plex Sans",sans-serif;text-anchor:middle}
+ol.legend{list-style:none;padding:0;margin:0}
+ol.legend li{display:grid;grid-template-columns:30px 1fr;gap:8px;margin-bottom:12px}
+ol.legend .sn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.flow{padding-left:20px;margin:0}
+.flow li{margin-bottom:7px}
+@media(max-width:860px){.guide-grid{grid-template-columns:1fr}}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 24px 60px}
+.wrap h1{font-size:26px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--muted);margin:0 0 22px;max-width:68ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stat{background:var(--panel);padding:16px 18px}
+.stat .n{white-space:nowrap;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat .l{font-size:13px;color:var(--muted)}
+h2{font-size:17px;font-weight:600;margin:30px 0 10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--muted)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent)}
+
+/* práctica */
+.prac{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+.prac .photo{aspect-ratio:auto;height:72vh}
+.res td.ok{color:var(--accent)} .res td.no{color:var(--err)}
+
+/* diálogos */
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:0;width:min(560px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,16,12,.45)}
+dialog .d{padding:20px 22px}
+dialog h2{margin:0 0 4px;font-size:19px}
+dialog .d p{color:var(--muted);margin:0 0 14px;font-size:14px}
+dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;border-top:1px solid var(--line)}
+.exp{display:grid;gap:10px}
+.exp button{text-align:left;display:block;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:12px 14px;cursor:pointer}
+.exp button:hover{border-color:var(--accent)}
+.exp b{display:block;font-weight:600}
+.exp span{font-size:13px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:var(--r);font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+/* etiquetas para imprimir */
+#print{display:none}
+@media print{
+  body>*:not(#print){display:none!important}
+  #print{display:grid;grid-template-columns:1fr 1fr;gap:10mm;padding:0}
+  #print .lbl{break-inside:avoid;box-shadow:none;border:1px solid #888;background:#fff}
+}
+
+/* pestañas móviles */
+.mtabs{display:none}
+@media(max-width:1100px){
+  #v-captura{grid-template-columns:240px minmax(0,1fr)}
+  #v-captura .side{grid-column:1/-1;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr}
+  .photo{aspect-ratio:4/3}
+}
+@media(max-width:760px){
+  header{padding:8px 12px}
+  .brand span{display:none}
+  main{height:auto}
+  .mtabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:3}
+  .mtabs button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:8px;font-size:14px}
+  .mtabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  #v-captura{display:none}
+  #v-captura.on{display:block}
+  #v-captura>.col{display:none;border:0}
+  #v-captura>.col.mon{display:block}
+  #v-captura .side.mon{display:flex}
+  form{padding:14px 14px 90px}
+  .savebar{margin:0 -14px;padding:10px 14px}
+  .grid{grid-template-columns:1fr}
+  .prac{grid-template-columns:1fr}
+  .prac .photo{height:60vh}
+  .f input,.f textarea,.f select{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Pliego Captura</b><span id="lote-txt">Sin lote configurado</span></div>
+  <nav aria-label="Secciones">
+    <button data-view="captura" aria-current="page">Captura</button>
+    <button data-view="avance">Avance</button>
+    <button data-view="practica">Práctica</button>
+    <button data-view="guia">Guía</button>
+  </nav>
+  <button class="btn" id="b-export"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Exportar</button>
+  <button class="btn" id="b-ajustes" aria-label="Ajustes del lote"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
+</header>
+
+<main>
+  <div class="mtabs" id="mtabs">
+    <button data-m="lista">Lista</button><button data-m="form" aria-pressed="true">Ficha</button><button data-m="side">Foto y etiqueta</button>
+  </div>
+
+  <section class="view on" id="v-captura" aria-label="Captura">
+    <div class="col" id="c-lista">
+      <div class="list-head">
+        <label class="sr" for="q">Buscar ejemplares</label>
+        <input id="q" type="search" placeholder="Buscar por número, nombre, colector…">
+        <div class="chips" role="group" aria-label="Filtros">
+          <button class="chip" data-f="todos" aria-pressed="true">Todos</button>
+          <button class="chip" data-f="avisos" aria-pressed="false">Con avisos</button>
+          <button class="chip" data-f="sinrev" aria-pressed="false">Sin revisar</button>
+          <button class="chip" data-f="sens" aria-pressed="false">Sensibles</button>
+        </div>
+        <div class="count" id="count"></div>
+      </div>
+      <ul class="recs" id="recs"></ul>
+    </div>
+
+    <div class="col mon" id="c-form">
+      <form id="form" novalidate autocomplete="off"></form>
+    </div>
+
+    <div class="col side" id="c-side">
+      <div>
+        <div class="photo" id="photo" tabindex="0" aria-label="Fotografía del ejemplar"></div>
+        <div class="photo-actions" style="margin-top:8px">
+          <label class="btn sm"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>Tomar o subir foto<input type="file" accept="image/*" capture="environment" id="file" class="sr"></label>
+          <button class="btn sm" id="b-quitafoto" type="button">Quitar foto</button>
+        </div>
+      </div>
+      <div class="side-b">
+        <div class="fhelp" id="fhelp" aria-live="polite"><h3>Ayuda</h3><p>Toca cualquier campo y aquí verás qué significa y cómo suele aparecer en la etiqueta del pliego.</p><p>¿Primera vez? Abre la sección <a href="#guia">Guía</a>.</p></div>
+        <div>
+          <div class="lbl" id="label"></div>
+          <p class="cap" style="margin-top:6px">Así queda la etiqueta con lo que llevas capturado. Compárala con la del pliego.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="v-avance" aria-label="Avance"></section>
+  <section class="view" id="v-practica" aria-label="Práctica"></section>
+  <section class="view" id="v-guia" aria-label="Guía">
+    <div class="wrap">
+      <h1>Cómo leer un pliego de herbario</h1>
+      <p class="lead">No necesitas saber botánica para capturar bien. Tu trabajo es copiar con cuidado lo que está escrito y tomar una buena foto. La identificación y las correcciones las hacen el herbario y la revisión.</p>
+      <div class="guide-grid">
+        <svg viewBox="0 0 560 700" role="img" aria-labelledby="sv-t" class="pliego">
+          <title id="sv-t">Dibujo de un pliego de herbario con sus partes numeradas</title>
+          <rect x="20" y="20" width="520" height="660" rx="3" class="sheet"/>
+          <g class="plant">
+            <path d="M250 610 C245 520 262 430 240 330 C226 260 250 190 236 120" fill="none" stroke-width="5"/>
+            <path d="M246 460 C300 430 330 420 360 380 M242 360 C190 330 170 300 150 260 M240 250 C280 230 300 200 320 160" fill="none" stroke-width="3"/>
+            <g class="leaf"><ellipse cx="365" cy="370" rx="46" ry="16" transform="rotate(-35 365 370)"/><ellipse cx="145" cy="250" rx="44" ry="15" transform="rotate(40 145 250)"/><ellipse cx="325" cy="150" rx="40" ry="14" transform="rotate(-45 325 150)"/><ellipse cx="200" cy="470" rx="48" ry="16" transform="rotate(25 200 470)"/><ellipse cx="300" cy="540" rx="44" ry="15" transform="rotate(-20 300 540)"/><ellipse cx="190" cy="180" rx="38" ry="13" transform="rotate(30 190 180)"/></g>
+            <g class="flower"><circle cx="236" cy="112" r="16"/><circle cx="320" cy="152" r="10"/><circle cx="150" cy="252" r="9"/></g>
+          </g>
+          <g class="strap"><rect x="228" y="300" width="28" height="8"/><rect x="226" y="520" width="30" height="8"/></g>
+          <rect x="44" y="44" width="110" height="74" class="env"/><path d="M44 44 L99 82 L154 44" class="envf"/>
+          <g class="bar"><rect x="400" y="44" width="116" height="46" class="paper"/><path d="M410 52v26M414 52v26M419 52v26M421 52v26M427 52v26M432 52v26M434 52v26M440 52v26M445 52v26M449 52v26M452 52v26M458 52v26M463 52v26M466 52v26M472 52v26M477 52v26M480 52v26M486 52v26M490 52v26M495 52v26M500 52v26M504 52v26" stroke-width="2"/></g>
+          <rect x="330" y="470" width="186" height="40" class="paper"/><path d="M342 484h120M342 496h90" class="ln"/>
+          <rect x="300" y="522" width="216" height="134" class="paper"/>
+          <path d="M318 540h180M330 556h156M318 576h170M318 592h150M318 608h176M318 624h120M318 642h80M430 642h68" class="ln"/>
+          <g class="num"><circle cx="530" cy="66" r="15"/><text x="530" y="71">1</text><circle cx="528" cy="540" r="15"/><text x="528" y="545">2</text><circle cx="522" cy="486" r="15"/><text x="522" y="491">3</text><circle cx="262" cy="96" r="15"/><text x="262" y="101">4</text><circle cx="40" cy="128" r="15"/><text x="40" y="133">5</text><circle cx="270" cy="306" r="15"/><text x="270" y="311">6</text></g>
+        </svg>
+        <div>
+          <ol class="legend">
+            <li><span class="sn">1</span><div><b>Código de barras o sello.</b> El número del pliego. Es lo primero que capturas.</div></li>
+            <li><span class="sn">2</span><div><b>Etiqueta principal.</b> La escribió quien colectó la planta: nombre, número de colecta, fecha, lugar, altitud, hábitat y descripción. Casi todo sale de aquí.</div></li>
+            <li><span class="sn">3</span><div><b>Etiqueta de determinación (Det.).</b> Una papeleta más pequeña que agregó un especialista. Si existe, su nombre científico es el que vale.</div></li>
+            <li><span class="sn">4</span><div><b>El ejemplar.</b> La planta prensada. Mira si tiene flores o frutos para el paso Descripción.</div></li>
+            <li><span class="sn">5</span><div><b>Sobre.</b> Guarda semillas o partes sueltas; ábrelo solo con permiso del herbario.</div></li>
+            <li><span class="sn">6</span><div><b>Tiras de montaje.</b> Sujetan la planta al papel, así que déjalas como están.</div></li>
+          </ol>
+          <h2>El orden de trabajo</h2>
+          <ol class="flow">
+            <li>Saca un pliego de la gaveta, ponlo plano en la mesa y no lo dobles.</li>
+            <li>Captura el número del pliego (paso 1).</li>
+            <li>Toma la foto: pliego completo, con la regla y la carta de color dentro de la imagen, sin sombras.</li>
+            <li>Copia la etiqueta en los pasos 2 a 5. Usa los botones Interpretar, Convertir y A metros.</li>
+            <li>En Revisar, atiende los avisos comparando con el pliego y guarda con “Guardar y nuevo”.</li>
+            <li>Regresa el pliego a su gaveta en el mismo lugar.</li>
+          </ol>
+          <h2>Cuatro reglas</h2>
+          <ul class="flow">
+            <li><b>Copia, no corrijas.</b> Si la etiqueta tiene un error, cópialo igual. La revisión decide.</li>
+            <li><b>No inventes.</b> Un campo vacío es mejor que un dato adivinado.</li>
+            <li><b>Si dudas, anótalo</b> en “Todo lo demás” y sigue con el siguiente pliego.</li>
+            <li><b>Cuida lo sensible:</b> orquídeas, cactáceas, especies en riesgo y usos tradicionales.</li>
+          </ul>
+        </div>
+      </div>
+      <h2>Abreviaturas que vas a encontrar</h2>
+      <table class="stack"><thead><tr><th>En la etiqueta</th><th>Significa</th></tr></thead><tbody id="glosario"></tbody></table>
+      <p class="cap" style="margin-top:12px">Reglas de captura basadas en la Guía para la unificación de criterios de captura de datos en estándar Darwin Core (DGRU-UNAM, 2020, CC BY 4.0).</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-ajustes">
+  <form method="dialog" id="f-ajustes" class="d">
+    <h2>Lote de captura</h2>
+    <p>Estos datos se agregan a cada ejemplar exportado y quedan en el historial de cambios.</p>
+    <div class="grid">
+      <div class="f"><label for="a-inst">Código del herbario <span class="req">*</span></label><input id="a-inst" required placeholder="Ej. UNSIJ"></div>
+      <div class="f"><label for="a-col">Código de la colección</label><input id="a-col" placeholder="Ej. Plantas vasculares"></div>
+      <div class="f"><label for="a-user">Tu nombre <span class="req">*</span></label><input id="a-user" required></div>
+      <div class="f"><label for="a-rol">Tu papel</label><select id="a-rol"><option value="captura">Captura</option><option value="revision">Revisión</option></select></div>
+      <div class="f w"><label for="a-lote">Nombre del lote</label><input id="a-lote" placeholder="Ej. Piloto, gaveta 12"></div>
+    </div>
+  </form>
+  <div class="acts"><button class="btn" id="a-demo" type="button">Cargar 3 ejemplares de muestra</button><button class="btn pri" id="a-ok" type="button">Guardar</button></div>
+</dialog>
+
+<dialog id="d-export">
+  <div class="d">
+    <h2>Exportar</h2>
+    <p id="exp-n"></p>
+    <div class="exp">
+      <button data-x="symbiota"><b>CSV para Symbiota (Red de Herbarios Mexicanos)</b><span>Datos completos en Darwin Core. Las especies sensibles van con localitySecurity = 1 para que el portal oculte su localidad.</span></button>
+      <button data-x="publico"><b>CSV público para GBIF</b><span>Coordenadas de ejemplares sensibles redondeadas a 0.1° y localidad retirada. Nunca incluye usos tradicionales.</span></button>
+      <button data-x="zip"><b>ZIP con fotos y CSV de Symbiota</b><span>Fotos nombradas con el número de catálogo, listas para el cargador de imágenes.</span></button>
+      <button data-x="etiquetas"><b>Imprimir etiquetas</b><span>Etiquetas de herbario de los ejemplares de la lista actual, dos por fila.</span></button>
+      <button data-x="respaldo"><b>Respaldo completo (JSON)</b><span>Incluye fotos, historial y campos privados. Para pasar el trabajo a otra computadora.</span></button>
+    </div>
+    <div style="margin-top:14px"><label class="btn sm">Restaurar respaldo<input type="file" accept=".json,application/json" id="restore" class="sr"></label></div>
+  </div>
+  <div class="acts"><button class="btn" data-close>Cerrar</button></div>
+</dialog>
+
+<div id="print"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script>
+{
+/* ---------- Campos (Darwin Core; reglas de captura de la guía DGRU-UNAM 2020) ---------- */
+/* q: qué es, en palabras sencillas · e: cómo suele verse en la etiqueta · adv: campo poco frecuente */
+const FIELDS = [
+  {g:'Número', k:'catalogNumber', l:'Número del pliego (catálogo)', req:1, help:'Está en un sello o código de barras, casi siempre en una esquina del pliego.',
+    q:'Es el número que el herbario le puso a este pliego para encontrarlo en sus gavetas. No es el número del colector.', e:'Un sello “HERBARIO UNSIJ 004512” o un código de barras con números debajo.'},
+  {g:'Planta', k:'family', l:'Familia', list:'fam',
+    q:'El grupo grande al que pertenece la planta. Casi siempre termina en “-aceae”.', e:'Arriba de la etiqueta, a veces en mayúsculas: “ASTERACEAE” o “Fam. Fabaceae”.'},
+  {g:'Planta', k:'scientificName', l:'Nombre científico', sci:1, help:'Solo dos palabras: el género (con mayúscula) y la especie (en minúscula).', list:'sci', gbif:1,
+    q:'El nombre en latín de la planta. Si hay una etiqueta pequeña de determinación más reciente, usa esa.', e:'“Tagetes lucida Cav.”: aquí va “Tagetes lucida” y “Cav.” va en Autor. Si dice “cf.”, “aff.” o “sp.”, cópialo tal cual.'},
+  {g:'Planta', k:'scientificNameAuthorship', l:'Autor del nombre', adv:1,
+    q:'Quien describió la especie por primera vez. Va pegado al final del nombre científico, a veces abreviado.', e:'“Cav.”, “L.”, “(L.) Willd.”, “Benth.”'},
+  {g:'Planta', k:'identifiedBy', l:'Quién la identificó (Det.)', list:'det',
+    q:'La persona que dijo qué especie es. Puede ser distinta de quien la colectó.', e:'“Det. A. García” o una etiquetita aparte que dice “Determinó:”.'},
+  {g:'Planta', k:'dateIdentified', l:'Fecha de identificación', adv:1, help:'Cópiala como aparece.',
+    q:'Cuándo se identificó la planta.', e:'Junto al “Det.”: “Det. J. Pérez, 2015”.'},
+  {g:'Planta', k:'vernacularName', l:'Nombre común', w:1,
+    q:'Cómo le dice la gente a la planta en la región. Puede estar en una lengua originaria.', e:'“N.v. pericón” o “Nombre común: hierba de nube”. N.v. significa “nombre vulgar”.'},
+  {g:'Colecta', k:'recordedBy', l:'Quién la colectó (Col.)', list:'col', help:'Si son varias personas, sepáralas con " | ".',
+    q:'La persona o personas que recogieron la planta en el campo.', e:'“Col. M. López”, “Leg. M. López” o solo el nombre en grande al pie de la etiqueta.'},
+  {g:'Colecta', k:'recordNumber', l:'Número de colecta', help:'Cópialo exacto, con letras si las tiene. Si dice “s.n.”, escribe s.n.',
+    q:'El número que el colector le dio a esta planta en su libreta. Distinto del número del pliego.', e:'Junto al nombre del colector: “M. López 1023”, “No. 45”, “#45”, “ML-88” o “s.n.” (sin número).'},
+  {g:'Colecta', k:'verbatimEventDate', l:'Fecha de colecta, tal como está', help:'Cópiala igual, aunque esté incompleta o en otro idioma. Luego pulsa “Interpretar”.', tool:'fecha',
+    q:'Cuándo se colectó la planta, copiada letra por letra.', e:'“12 oct 1987”, “3/IX/88”, “Sept. 1990”, “1975”.'},
+  {g:'Colecta', k:'eventDate', l:'Fecha en formato estándar', help:'Año-mes-día: 1987-10-12. Si solo hay mes y año: 1990-09.',
+    q:'La misma fecha escrita de forma que la computadora la entienda. El botón “Interpretar” la llena por ti; revísala.', e:'—'},
+  {g:'Lugar', k:'country', l:'País', def:'México', adv:1, q:'País donde se colectó.', e:'“México”, “Mex.”'},
+  {g:'Lugar', k:'stateProvince', l:'Estado', def:'Oaxaca', q:'Estado donde se colectó.', e:'“Oaxaca”, “Oax.”, “Edo. de Oaxaca”.'},
+  {g:'Lugar', k:'municipality', l:'Municipio', list:'mun', w:1,
+    q:'El municipio donde se colectó. En Oaxaca hay 570, y muchos se parecen: cópialo completo.', e:'“Mpio. Ixtlán de Juárez”, “Mun. Sta. Catarina Ixtepeji”.'},
+  {g:'Lugar', k:'locality', l:'Lugar exacto (localidad)', area:1, w:1, help:'Cópialo tal cual. Si dice distrito o región, van aquí, en el mismo orden.',
+    q:'La descripción del sitio: cerca de qué pueblo, camino o paraje. En Oaxaca, el distrito y la región también van aquí (regla de la guía de captura de la UNAM).', e:'“Dto. Ixtlán. 3 km al N de Capulálpam, camino a Natividad”.'},
+  {g:'Lugar', k:'verbatimCoordinates', l:'Coordenadas, tal como están', w:1, tool:'coord', help:'Cópialas igual, con “ca.” o “aprox.” si los tienen. Luego pulsa “Convertir”.',
+    q:'La posición en el mapa. Muchas etiquetas antiguas no las tienen: si no hay, déjalo vacío y sigue sin inventarlas.', e:'“17°20’ N, 96°29’ W”, “Lat. 17.33 Long. -96.48”, “ca. 17°20’N”.'},
+  {g:'Lugar', k:'decimalLatitude', l:'Latitud (número)', num:1, help:'En Oaxaca va entre 15.6 y 18.7.',
+    q:'La coordenada norte-sur en números decimales. “Convertir” la calcula.', e:'17.3333'},
+  {g:'Lugar', k:'decimalLongitude', l:'Longitud (número)', num:1, help:'En México siempre lleva signo menos: −96.48.',
+    q:'La coordenada este-oeste en números decimales. En México es negativa porque está al oeste.', e:'−96.4833'},
+  {g:'Lugar', k:'verbatimElevation', l:'Altitud, tal como está', tool:'elev', help:'Luego pulsa “A metros”.',
+    q:'A qué altura sobre el nivel del mar estaba la planta.', e:'“2000 msnm”, “ca. 1,850 m”, “alt. 6500 ft”.'},
+  {g:'Lugar', k:'minimumElevationInMeters', l:'Altitud en metros (número)', num:1,
+    q:'La altitud en metros, solo el número. “A metros” la llena y convierte pies si hace falta.', e:'2000'},
+  {g:'Descripción', k:'habitat', l:'Dónde crecía (hábitat)', area:1, w:1,
+    q:'El tipo de vegetación o ambiente donde estaba la planta.', e:'“Bosque de pino-encino”, “BMM” (bosque mesófilo de montaña), “orilla de arroyo”, “vegetación secundaria”.'},
+  {g:'Descripción', k:'verbatimAttributes', l:'Cómo es la planta', list:'fv', w:1, help:'Ej. “Hierba, 40 cm, flores moradas”.',
+    q:'Lo que el colector anotó de la planta viva: si es hierba, arbusto o árbol, su tamaño y sus colores.', e:'“Arbusto 2 m, flores blancas, fruto rojo”.'},
+  {g:'Descripción', k:'reproductiveCondition', l:'¿Tiene flor o fruto?', list:'rep',
+    q:'Si el ejemplar tiene flores, frutos o ninguno. Lo puedes ver en la etiqueta o en la planta misma.', e:'“Fl.” (flor), “Fr.” (fruto), “Fl. y Fr.”, “estéril”.'},
+  {g:'Descripción', k:'establishmentMeans', l:'¿Silvestre o cultivada?', list:'est', adv:1,
+    q:'Si la planta crecía sola o alguien la sembró.', e:'“Cultivada en huerto”, “silvestre”, “escapada de cultivo”.'},
+  {g:'Descripción', k:'associatedTaxa', l:'Otras plantas que crecían junto', w:1, adv:1,
+    q:'Especies que el colector vio junto a esta planta.', e:'“Asociada con Pinus y Quercus”, “epífita sobre encino”.'},
+  {g:'Descripción', k:'occurrenceRemarks', l:'Todo lo demás que diga la etiqueta', area:1, w:1,
+    q:'Cualquier dato de la etiqueta que no cupo en otro campo. Mejor copiarlo aquí que perderlo.', e:'“Abundante en la ladera”, “visitada por colibríes”, “duplicado en MEXU”.'},
+];
+const GLOSARIO = [
+  ['Col. / Leg.','Colectó. Quien recogió la planta.'],['Det.','Determinó. Quien identificó la especie.'],
+  ['s.n.','Sin número de colecta. Se copia tal cual.'],['No. / #','Número de colecta.'],
+  ['N.v.','Nombre vulgar, o sea, nombre común.'],['Mpio. / Mun.','Municipio.'],
+  ['Dto. / Distr.','Distrito. En Oaxaca va en “Lugar exacto”.'],['msnm / m s.n.m.','Metros sobre el nivel del mar.'],
+  ['ca. / aprox.','Aproximadamente. Se copia junto al dato.'],['N, S, E, W / O','Norte, sur, este, oeste. W y O son lo mismo: oeste.'],
+  ['cf.','“Compárese con”: la identificación es dudosa. Se copia en el nombre.'],['aff.','“Afín a”: parecida a esa especie. Se copia en el nombre.'],
+  ['sp. / spp.','Especie no identificada / varias especies.'],['var. / subsp.','Variedad / subespecie. Son parte del nombre.'],
+  ['Fl. / Fr.','Con flor / con fruto.'],['BMM','Bosque mesófilo de montaña.'],
+  ['BTC / SBC','Bosque tropical caducifolio / selva baja caducifolia.'],['P-Q','Pino-encino (Pinus-Quercus).'],
+  ['Herb. / Hb.','Herbario.'],['Dupl.','Duplicado: hay otro pliego de la misma colecta en otro herbario.'],
+];
+const LISTS = {
+  rep:['con flor','con fruto','con flor y fruto','vegetativa','flor en botón','con soros'],
+  est:['silvestre','nativa','cultivada','introducida'],
+  fv:['Hierba','Arbusto','Árbol','Subarbusto','Trepadora','Bejuco','Epífita','Parásita','Acuática','Rosetófila'],
+};
+const OAX = {latMin:15.6, latMax:18.75, lonMin:-98.6, lonMax:-93.85};
+const STATUS = {borrador:'Borrador', capturado:'Capturado, sin revisar', revisado:'Revisado'};
+
+/* ---------- Almacenamiento (IndexedDB, con respaldo en memoria) ---------- */
+let db = null;
+const mem = {recs:new Map(), photos:new Map()};
+function openDB(){
+  return new Promise(res=>{
+    try{
+      const r = indexedDB.open('pliego-captura',1);
+      r.onupgradeneeded = ()=>{ const d=r.result; d.createObjectStore('recs',{keyPath:'id'}); d.createObjectStore('photos'); };
+      r.onsuccess = ()=>{ db=r.result; res(); };
+      r.onerror = ()=>res();
+    }catch(e){ res(); }
+  });
+}
+function tx(store, mode, fn){
+  if(!db) return Promise.resolve(fn(null));
+  return new Promise((res,rej)=>{
+    const t = db.transaction(store, mode); const s = t.objectStore(store);
+    const out = fn(s); t.oncomplete=()=>res(out && out.result!==undefined ? out.result : out); t.onerror=()=>rej(t.error);
+  });
+}
+const put = r => db ? tx('recs','readwrite',s=>s.put(r)) : (mem.recs.set(r.id,r),Promise.resolve());
+const del = id => db ? tx('recs','readwrite',s=>s.delete(id)) : (mem.recs.delete(id),Promise.resolve());
+const allRecs = ()=> db ? new Promise(res=>{const q=db.transaction('recs').objectStore('recs').getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>res([]);}) : Promise.resolve([...mem.recs.values()]);
+const putPhoto = (id,blob)=> db ? tx('photos','readwrite',s=>s.put(blob,id)) : (mem.photos.set(id,blob),Promise.resolve());
+const delPhoto = id => db ? tx('photos','readwrite',s=>s.delete(id)) : (mem.photos.delete(id),Promise.resolve());
+const getPhoto = id => db ? new Promise(res=>{const q=db.transaction('photos').objectStore('photos').get(id);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);}) : Promise.resolve(mem.photos.get(id));
+
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem('pliego-cfg'))||null; }catch(e){ return null; } }
+function saveCfg(c){ try{ localStorage.setItem('pliego-cfg', JSON.stringify(c)); }catch(e){} }
+
+/* ---------- Estado ---------- */
+let cfg = loadCfg();
+let recs = [];
+let cur = null;          // registro en edición (copia)
+let curOrig = null;      // como estaba guardado
+let startedAt = null;    // para medir tiempo de captura
+let filter = 'todos';
+let photoURL = null;
+let practice = null;     // {occ, started}
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now = ()=> new Date().toISOString();
+const uid = ()=> 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+function toast(t){ const e=$('#toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>e.classList.remove('on'),2200); }
+
+/* ---------- Interpretación de fechas, coordenadas y elevación ---------- */
+const MESES = {ene:1,jan:1,feb:2,mar:3,abr:4,apr:4,may:5,jun:6,jul:7,ago:8,aug:8,sep:9,set:9,oct:10,nov:11,dic:12,dec:12};
+function pad(n){ return String(n).padStart(2,'0'); }
+function parseFecha(s){
+  s = (s||'').toLowerCase().replace(/\bde\b|\bdel\b/g,' ').replace(/[.,]/g,' ').trim();
+  if(!s) return null;
+  let m;
+  if(m = s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/)) return m[3]?`${m[1]}-${pad(m[2])}-${pad(m[3])}`:`${m[1]}-${pad(m[2])}`;
+  if(m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/)){ let y=+m[3]; if(y<100) y+= y>30?1900:2000; return `${y}-${pad(m[2])}-${pad(m[1])}`; }
+  const mesTok = Object.keys(MESES).find(k=> new RegExp('\\b'+k+'[a-zé]*\\b').test(s));
+  const mes = mesTok ? MESES[mesTok] : null;
+  const year = (s.match(/\b(1[6-9]\d\d|20\d\d)\b/)||[])[1];
+  if(mes && year){
+    const rest = s.replace(year,'').replace(new RegExp('\\b'+mesTok+'[a-zé]*\\b'),'');
+    const d = (rest.match(/\b(\d{1,2})\b/)||[])[1];
+    return d ? `${year}-${pad(mes)}-${pad(d)}` : `${year}-${pad(mes)}`;
+  }
+  if(m = s.match(/^(\d{4})$/)) return m[1];
+  return null;
+}
+function validISO(s){
+  const m = (s||'').match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/); if(!m) return false;
+  const y=+m[1], mo=m[2]?+m[2]:1, d=m[3]?+m[3]:1;
+  const dt = new Date(Date.UTC(y,mo-1,d));
+  return dt.getUTCFullYear()===y && dt.getUTCMonth()===mo-1 && dt.getUTCDate()===d;
+}
+function parseCoords(s){
+  if(!s) return null;
+  const t = s.replace(/[’′]/g,"'").replace(/[”″]|''/g,'"').replace(/,/g,' ');
+  const re = /(-?\d+(?:\.\d+)?)\s*°?\s*(?:(\d+(?:\.\d+)?)\s*'?\s*)?(?:(\d+(?:\.\d+)?)\s*"?\s*)?([NSEWO])?/gi;
+  const parts = []; let m;
+  while((m = re.exec(t)) && parts.length<2){
+    if(m[0].trim()==='') { re.lastIndex++; continue; }
+    let v = Math.abs(+m[1]) + (m[2]? +m[2]/60:0) + (m[3]? +m[3]/3600:0);
+    if(m[1].startsWith('-')) v=-v;
+    parts.push({v, h:(m[4]||'').toUpperCase()});
+  }
+  if(parts.length<2) return null;
+  let [a,b] = parts;
+  let lat = a.h==='S' ? -Math.abs(a.v) : a.v;
+  let lon = b.h==='W'||b.h==='O' ? -Math.abs(b.v) : b.v;
+  if(a.h==='W'||a.h==='O'||b.h==='N'||b.h==='S'){ [lat,lon] = [b.h==='S'?-Math.abs(b.v):b.v, a.h==='W'||a.h==='O'?-Math.abs(a.v):a.v]; }
+  const noHemi = !b.h && lon>0;
+  return {lat:+lat.toFixed(6), lon:+lon.toFixed(6), noHemi};
+}
+function parseElev(s){
+  if(!s) return null;
+  const m = s.replace(/[.,](?=\d{3}\b)/g,'').match(/(\d+(?:\.\d+)?)\s*(m|msnm|m\.s\.n\.m|ft|pies)?/i);
+  if(!m) return null;
+  let v = +m[1]; if(/ft|pies/i.test(m[2]||'')) v = Math.round(v*0.3048);
+  return Math.round(v);
+}
+
+/* ---------- Validación (avisa; nunca corrige el dato verbatim) ---------- */
+function validate(r){
+  const out = [];
+  const A = (k,msg)=>out.push({k,lv:'aviso',msg});
+  const E = (k,msg)=>out.push({k,lv:'error',msg});
+  if(!r.catalogNumber) E('catalogNumber','Falta el número de catálogo.');
+  else if(recs.some(x=>x.id!==r.id && x.catalogNumber.trim().toLowerCase()===r.catalogNumber.trim().toLowerCase())) E('catalogNumber','Este número ya está capturado en otro registro.');
+  if(!r.scientificName && !r.family) A('scientificName','Sin nombre científico ni familia: el registro no se podrá buscar por taxón.');
+  if(r.scientificName){
+    const n = r.scientificName.trim();
+    if(!/^[A-Z][a-zë-]+(\s|$)/.test(n)) A('scientificName','El género va con mayúscula inicial y el resto en minúsculas.');
+    else if(/^\S+\s+[A-Z]/.test(n)) A('scientificName','El epíteto va en minúsculas.');
+    if(/\(|\b[A-Z][a-z]*\.\s*$/.test(n)) A('scientificName','Parece que incluye autor: ponlo en “Autor del nombre”.');
+  }
+  if(r.family && !/(aceae|Compositae|Leguminosae|Gramineae|Cruciferae|Labiatae|Umbelliferae|Palmae|Guttiferae)$/i.test(r.family.trim())) A('family','Las familias suelen terminar en “-aceae”. Revisa la ortografía.');
+  if(r.family && /aceae$/i.test(r.family) && r.family[0]!==r.family[0].toUpperCase()) A('family','La familia va con mayúscula inicial.');
+  if(r.eventDate){
+    if(!validISO(r.eventDate)) E('eventDate','Fecha imposible o con formato incorrecto (usa AAAA-MM-DD, AAAA-MM o AAAA).');
+    else if(r.eventDate > new Date().toLocaleDateString('sv')) E('eventDate','La fecha está en el futuro.');
+    else if(+r.eventDate.slice(0,4) < 1750) A('eventDate','Fecha anterior a 1750: confirma con la etiqueta.');
+  } else if(r.verbatimEventDate) A('eventDate','Hay fecha verbatim sin interpretar. Usa “Interpretar”.');
+  if(r.dateIdentified && r.eventDate && validISO(r.eventDate)){
+    const di = parseFecha(r.dateIdentified); if(di && validISO(di) && di < r.eventDate) A('dateIdentified','La determinación es anterior a la colecta.');
+  }
+  if(!r.recordedBy) A('recordedBy','Sin colector. Si la etiqueta no lo indica, anótalo en notas.');
+  const lat = r.decimalLatitude===''||r.decimalLatitude==null ? null : +r.decimalLatitude;
+  const lon = r.decimalLongitude===''||r.decimalLongitude==null ? null : +r.decimalLongitude;
+  if((lat==null) !== (lon==null)) E(lat==null?'decimalLatitude':'decimalLongitude','Falta la otra coordenada.');
+  if(lat!=null && (isNaN(lat)||lat<-90||lat>90)) E('decimalLatitude','Latitud fuera de rango (−90 a 90).');
+  if(lon!=null && (isNaN(lon)||lon<-180||lon>180)) E('decimalLongitude','Longitud fuera de rango (−180 a 180).');
+  if(lat!=null && lon!=null && !isNaN(lat) && !isNaN(lon)){
+    if(/m[eé]xico/i.test(r.country||'') && lon>0) E('decimalLongitude','En México la longitud es negativa (oeste).');
+    else if(/oaxaca/i.test(r.stateProvince||'') && (lat<OAX.latMin||lat>OAX.latMax||lon<OAX.lonMin||lon>OAX.lonMax)) A('decimalLatitude','El punto cae fuera de Oaxaca. Revisa las coordenadas o el estado.');
+  }
+  if(r.verbatimCoordinates && lat==null) A('decimalLatitude','Hay coordenadas verbatim sin convertir. Usa “Convertir”.');
+  const el = r.minimumElevationInMeters===''||r.minimumElevationInMeters==null ? null : +r.minimumElevationInMeters;
+  if(el!=null && (isNaN(el)||el<-10||el>4000)) A('minimumElevationInMeters','Elevación fuera de lo esperado en Oaxaca (0 a 3 750 m aprox.).');
+  if(r.verbatimElevation && el==null) A('minimumElevationInMeters','Hay elevación verbatim sin convertir a metros.');
+  if(!r.municipality && /oaxaca/i.test(r.stateProvince||'')) A('municipality','Sin municipio.');
+  if(r.usos && !r.usosConsent) A('usos','Hay usos tradicionales sin indicar consentimiento para publicarlos: no se exportarán.');
+  return out;
+}
+
+/* ---------- Lista ---------- */
+function matches(r,q){
+  if(!q) return true;
+  return [r.catalogNumber,r.scientificName,r.family,r.recordedBy,r.recordNumber,r.municipality,r.locality,r.vernacularName].join(' ').toLowerCase().includes(q);
+}
+function visible(){
+  const q = $('#q').value.trim().toLowerCase();
+  return recs.filter(r=>matches(r,q)).filter(r=>{
+    if(filter==='avisos') return validate(r).length>0;
+    if(filter==='sinrev') return r.status!=='revisado';
+    if(filter==='sens') return r.localitySecurity;
+    return true;
+  }).sort((a,b)=> (b.updated||'').localeCompare(a.updated||''));
+}
+function renderList(){
+  const v = visible();
+  $('#count').textContent = `${v.length} de ${recs.length} ejemplares`;
+  if(!recs.length){ $('#recs').innerHTML = `<li class="empty">Todavía no hay ejemplares en este lote. Captura el primero en la ficha.</li>`; return; }
+  if(!v.length){ $('#recs').innerHTML = `<li class="empty">Ningún ejemplar coincide con la búsqueda o el filtro.</li>`; return; }
+  $('#recs').innerHTML = v.map(r=>{
+    const n = validate(r).length;
+    return `<li><button data-id="${esc(r.id)}" aria-current="${cur&&cur.id===r.id}">
+      <div class="r-cat"><span class="dot ${esc(r.status)}" title="${esc(STATUS[r.status])}"></span>${esc(r.catalogNumber||'Sin número')}${r.localitySecurity?' <span class="flag">sensible</span>':''}${n?` <span class="flag">${n} aviso${n>1?'s':''}</span>`:''}</div>
+      <div class="r-name">${esc(r.scientificName|| r.family || '—')}</div>
+      <div class="r-sub">${esc([r.recordedBy, r.recordNumber].filter(Boolean).join(' '))}${r.municipality? ' · '+esc(r.municipality):''}</div>
+    </button></li>`;
+  }).join('');
+}
+
+/* ---------- Ficha ---------- */
+function blank(){
+  const r = {id:uid(), status:'borrador', created:now(), updated:now(), history:[], localitySecurity:false};
+  FIELDS.forEach(f=> r[f.k] = f.def || '');
+  // número sugerido: siguiente al último numérico
+  const nums = recs.map(x=>x.catalogNumber).map(c=>(c.match(/^(.*?)(\d+)$/)||[])).filter(m=>m[2]);
+  if(nums.length){ const last = nums.sort((a,b)=>+b[2]-+a[2])[0]; r.catalogNumber = last[1] + String(+last[2]+1).padStart(last[2].length,'0'); }
+  if(cfg && cfg.carry){ ['country','stateProvince','municipality','recordedBy','identifiedBy'].forEach(k=>{ if(cfg.carry[k]) r[k]=cfg.carry[k]; }); }
+  return r;
+}
+function datalists(){
+  const uniq = k => [...new Set(recs.map(r=>r[k]).filter(Boolean))].sort().slice(0,400);
+  const L = {fam:uniq('family'), sci:uniq('scientificName'), det:uniq('identifiedBy'), col:uniq('recordedBy'), mun:uniq('municipality'), ...LISTS};
+  return Object.entries(L).map(([k,arr])=>`<datalist id="dl-${k}">${arr.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+}
+function fieldHTML(f, r, msgs){
+  const m = msgs.filter(x=>x.k===f.k);
+  const cls = m.some(x=>x.lv==='error')?'has-err':m.length?'has-warn':'';
+  const id = 'f-'+f.k;
+  const val = esc(r[f.k]);
+  const attrs = `id="${id}" name="${f.k}" ${f.list?`list="dl-${f.list}"`:''} ${f.num?'inputmode="decimal"':''} ${f.sci?'class="sci"':''} aria-describedby="${id}-m"`;
+  const input = f.area ? `<textarea ${attrs}>${val}</textarea>` : `<input ${attrs} value="${val}">`;
+  const tool = f.tool==='fecha' ? `<button type="button" class="btn sm" data-tool="fecha">Interpretar</button>`
+    : f.tool==='coord' ? `<button type="button" class="btn sm" data-tool="coord">Convertir</button>`
+    : f.tool==='elev' ? `<button type="button" class="btn sm" data-tool="elev">A metros</button>`
+    : f.gbif ? `<button type="button" class="btn sm" data-tool="gbif" title="Consulta el nombre en el catálogo de GBIF (requiere internet)">Verificar</button>` : '';
+  return `<div class="f ${f.w?'w':''} ${cls}">
+    <label for="${id}">${esc(f.l)}${f.req?' <span class="req" aria-label="obligatorio">*</span>':''}</label>
+    ${tool?`<div class="row">${input}${tool}</div>`:input}
+    ${f.help?`<span class="help">${esc(f.help)}</span>`:''}
+    <div id="${id}-m">${m.map(x=>`<div class="msg ${x.lv}">${esc(x.msg)}</div>`).join('')}${f.gbif?'<div id="gbif-res"></div>':''}</div>
+  </div>`;
+}
+const STEPS = ['Número','Planta','Colecta','Lugar','Descripción','Comunidad','Revisar'];
+const TIPS = {
+  'Número':'Busca el sello o código de barras del pliego y copia el número. Después toma la foto con el botón “Tomar o subir foto”: el ejemplar se guarda solo.',
+  'Planta':'Si el pliego tiene varias etiquetas de identificación (Det.), usa la más reciente y copia las demás en “Todo lo demás” del paso Descripción.',
+  'Colecta':'Copia todo tal como está escrito, aunque tenga errores o abreviaturas. Corregir no es tarea de quien captura: si algo se ve raro, anótalo y sigue.',
+  'Lugar':'Si la etiqueta no tiene coordenadas, deja esos campos vacíos. Nunca las calcules ni las inventes en la captura.',
+  'Descripción':'Muchas etiquetas no traen todos estos datos. Llena solo lo que sí aparece.',
+};
+let step = 0;
+function guided(){ try{ return localStorage.getItem('pliego-guiado')!=='no'; }catch(e){ return true; } }
+function groupOf(k){ return k==='usos' ? 'Comunidad' : (FIELDS.find(f=>f.k===k)||{}).g; }
+function renderForm(){
+  const r = cur;
+  const groups = [...new Set(FIELDS.map(f=>f.g))];
+  const isNew = !recs.some(x=>x.id===r.id);
+  const msgs = (isNew && !r._touched) ? [] : validate(r);
+  const all = validate(r);
+  const rev = cfg && cfg.rol==='revision';
+  const G = guided();
+  const hide = g => G && STEPS[step]!==g ? 'hidden' : '';
+  const fs = g => {
+    const main = FIELDS.filter(f=>f.g===g && !f.adv), adv = FIELDS.filter(f=>f.g===g && f.adv);
+    return `<fieldset ${hide(g)}><legend>${esc(g)}</legend>
+      ${G && TIPS[g]?`<p class="tip">${esc(TIPS[g])}</p>`:''}
+      <div class="grid">${main.map(f=>fieldHTML(f,r,msgs)).join('')}</div>
+      ${adv.length?`<details class="more" ${adv.some(f=>r[f.k] && r[f.k]!==f.def)?'open':''}><summary>Más datos (solo si la etiqueta los trae)</summary><div class="grid">${adv.map(f=>fieldHTML(f,r,msgs)).join('')}</div></details>`:''}
+      ${g==='Lugar'?`<div class="private" style="background:var(--accent-soft)"><label class="check"><input type="checkbox" name="localitySecurity" ${r.localitySecurity?'checked':''}><span><b>Ocultar el lugar al publicar.</b> Márcalo si es una orquídea, cactácea u otra especie en riesgo (NOM-059-SEMARNAT-2010), o si el herbario o la comunidad lo piden. Si dudas, márcalo y avisa a revisión.</span></label></div>`:''}
+    </fieldset>`;
+  };
+  const stepper = G ? `<ol class="steps" aria-label="Pasos de la captura">${STEPS.map((s,i)=>{const w=all.some(m=>groupOf(m.k)===s); return `<li><button type="button" data-step="${i}" aria-current="${i===step?'step':'false'}"><span class="sn">${i+1}</span>${esc(s)}${w&&s!=='Revisar'&&(!isNew||r._touched)?'<span class="wd" title="Tiene avisos"></span>':''}</button></li>`}).join('')}</ol>` : '';
+  const review = `<fieldset ${hide('Revisar')}><legend>Revisar antes de guardar</legend>
+    ${all.length?`<p class="tip" style="background:var(--warn-soft);color:var(--warn)">Hay ${all.length} aviso${all.length>1?'s':''}. Los avisos no impiden guardar: son puntos para revisar contra la etiqueta.</p>
+      <ul class="issues">${all.map(m=>`<li><span class="msg ${m.lv}">${esc(m.msg)}</span> <button type="button" class="btn sm" data-goto="${esc(m.k)}">Ir al campo</button></li>`).join('')}</ul>`
+      :`<p class="tip">Todo en orden. Revisa la etiqueta de la derecha contra el pliego y guarda.</p>`}
+  </fieldset>`;
+  $('#form').innerHTML = `${datalists()}
+    <div class="form-top">
+      <h1>${isNew?'Nuevo ejemplar':esc(r.catalogNumber||'Ejemplar')}</h1>
+      <span class="status"><span class="dot ${esc(r.status)}"></span>${esc(STATUS[r.status])}${r.captureSeconds?` · capturado en ${fmtDur(r.captureSeconds)}`:''}</span>
+    </div>
+    <label class="mode"><input type="checkbox" id="guiado" ${G?'checked':''}> Captura guiada paso a paso</label>
+    ${stepper}
+    ${groups.map(fs).join('')}
+    <fieldset ${hide('Comunidad')}><legend>Información de la comunidad (privada)</legend>
+      <div class="private">
+        <p>Usos tradicionales, nombres de informantes o datos culturales. No se publican ni se exportan en los CSV a menos que haya consentimiento documentado de la comunidad. Pliego no recomienda usos medicinales.</p>
+        <div class="grid">
+          <div class="f w"><label for="f-usos">Usos o notas culturales de la etiqueta</label><textarea id="f-usos" name="usos">${esc(r.usos)}</textarea>${msgs.filter(x=>x.k==='usos').map(x=>`<div class="msg ${x.lv}">${esc(x.msg)}</div>`).join('')}</div>
+          <label class="check f w"><input type="checkbox" name="usosConsent" ${r.usosConsent?'checked':''}><span>Existe consentimiento libre, previo e informado para publicar esta información (documento en resguardo del herbario).</span></label>
+        </div>
+      </div>
+    </fieldset>
+    ${review}
+    ${r.history && r.history.length ? `<fieldset ${hide('Revisar')}><legend>Historial de cambios</legend><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué cambió</th></tr></thead><tbody>${r.history.slice().reverse().slice(0,30).map(h=>`<tr><td>${esc(new Date(h.at).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}))}</td><td>${esc(h.who)}${h.rol==='revision'?' (revisión)':''}</td><td>${esc(h.what)}</td></tr>`).join('')}</tbody></table></fieldset>`:''}
+    <div class="savebar">
+      ${G?`<button type="button" class="btn" data-move="-1" ${step===0?'disabled':''}>Anterior</button>${step<STEPS.length-1?`<button type="button" class="btn pri" data-move="1">Siguiente: ${esc(STEPS[step+1])}</button>`:''}`:''}
+      <button type="submit" class="btn ${G&&step<STEPS.length-1?'':'pri'}">Guardar</button>
+      <button type="button" class="btn" id="b-next">Guardar y nuevo</button>
+      ${!isNew && rev && r.status!=='revisado' ? `<button type="button" class="btn" id="b-rev">Marcar revisado</button>`:''}
+      ${!isNew ? `<button type="button" class="btn" id="b-del">Eliminar</button>`:''}
+      <span class="t" id="timer"><kbd>Ctrl</kbd>+<kbd>S</kbd> guarda · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> guarda y abre uno nuevo</span>
+    </div>`;
+  renderLabel(); renderList();
+}
+function readForm(){
+  const fd = new FormData($('#form'));
+  const r = {...cur};
+  FIELDS.forEach(f=> r[f.k] = (fd.get(f.k)??'').toString().trim());
+  r.usos = (fd.get('usos')??'').toString().trim();
+  r.usosConsent = fd.get('usosConsent')==='on';
+  r.localitySecurity = fd.get('localitySecurity')==='on';
+  return r;
+}
+function diff(a,b){
+  const keys = [...FIELDS.map(f=>f.k),'usos','usosConsent','localitySecurity'];
+  const lab = k => (FIELDS.find(f=>f.k===k)||{l:{usos:'Usos',usosConsent:'Consentimiento',localitySecurity:'Ocultar localidad'}[k]}).l;
+  return keys.filter(k=> String(a[k]??'') !== String(b[k]??'')).map(k=> `${lab(k)}: “${String(a[k]??'')||'vacío'}” → “${String(b[k]??'')||'vacío'}”`);
+}
+async function save(openNew){
+  const r = readForm();
+  const errs = validate(r).filter(x=>x.lv==='error');
+  if(errs.length){ cur = {...r, _touched:true}; const gi = STEPS.indexOf(groupOf(errs[0].k)); if(gi>=0) step = gi; renderForm(); toast(errs[0].msg); const el = document.getElementById('f-'+errs[0].k); el && el.focus(); return false; }
+  if(!cfg){ openAjustes(); return false; }
+  delete r._touched;
+  const isNew = !recs.some(x=>x.id===r.id);
+  const changes = isNew ? ['Registro creado'] : diff(curOrig, r);
+  if(!isNew && !changes.length && !openNew){ toast('Sin cambios por guardar'); return true; }
+  r.updated = now();
+  r.institutionCode = r.institutionCode || cfg.inst; r.collectionCode = r.collectionCode || cfg.col || ''; r.lote = r.lote || cfg.lote || '';
+  if(isNew){ r.captureSeconds = Math.round((Date.now()-startedAt)/1000); r.capturedBy = cfg.user; r.status = 'capturado'; }
+  if(changes.length) r.history = [...(r.history||[]), {at:r.updated, who:cfg.user, rol:cfg.rol, what:changes.join('; ')}];
+  if(!isNew && cfg.rol==='revision' && changes.length) r.correctedInReview = true;
+  await put(r);
+  const i = recs.findIndex(x=>x.id===r.id); if(i>=0) recs[i]=r; else recs.push(r);
+  cfg.carry = {country:r.country, stateProvince:r.stateProvince, municipality:r.municipality, recordedBy:r.recordedBy, identifiedBy:r.identifiedBy}; saveCfg(cfg);
+  toast(isNew?`Ejemplar ${r.catalogNumber} guardado`:'Cambios guardados');
+  if(openNew) newRec(); else edit(r.id);
+  return true;
+}
+function newRec(){ cur = blank(); curOrig = {...cur}; startedAt = Date.now(); step = 0; setPhoto(null); renderForm(); const f=$('#f-catalogNumber'); f&&f.focus(); f&&f.select(); }
+async function edit(id){
+  const r = recs.find(x=>x.id===id); if(!r) return;
+  cur = {...r}; curOrig = {...r}; startedAt = null;
+  setPhoto(await getPhoto(id)); renderForm();
+}
+let pendingPhoto = undefined; // blob pendiente para registro nuevo
+function setPhoto(blob){
+  if(photoURL){ URL.revokeObjectURL(photoURL); photoURL=null; }
+  const p = $('#photo'); p.classList.remove('z');
+  if(blob){ photoURL = URL.createObjectURL(blob); p.classList.add('has'); p.innerHTML = `<img src="${photoURL}" alt="Fotografía del pliego ${esc(cur&&cur.catalogNumber||'')}">`; }
+  else { p.classList.remove('has'); p.innerHTML = `<div class="ph"><strong>Sin fotografía</strong>Toma la foto del pliego completo con la escala y la carta de color. Haz clic sobre la foto para acercar la etiqueta.</div>`; }
+}
+
+/* ---------- Etiqueta en vivo ---------- */
+function labelHTML(r){
+  const b = (v,ph)=> v ? esc(v) : `<span class="blank">${ph}</span>`;
+  const coords = (r.decimalLatitude && r.decimalLongitude) ? `${(+r.decimalLatitude).toFixed(4)}°, ${(+r.decimalLongitude).toFixed(4)}°` : (r.verbatimCoordinates||'');
+  const elev = r.minimumElevationInMeters ? `${r.minimumElevationInMeters} m` : (r.verbatimElevation||'');
+  return `<div class="h"><b>HERBARIO ${esc((cfg&&cfg.inst)||'')}</b>Flora de ${esc(r.stateProvince||'México')}</div>
+    <div class="fam">${b(r.family,'Familia')}</div>
+    <div class="sp"><i>${b(r.scientificName,'Nombre científico')}</i> ${esc(r.scientificNameAuthorship||'')}</div>
+    <p>${b([r.municipality && ('Mpio. '+r.municipality), r.locality].filter(Boolean).join('. '),'Municipio y localidad')}${r.localitySecurity?' <span class="blank">(localidad protegida al publicar)</span>':''}</p>
+    ${coords||elev?`<p>${esc([coords, elev].filter(Boolean).join(' · '))}</p>`:''}
+    ${r.habitat?`<p>${esc(r.habitat)}</p>`:''}
+    ${r.verbatimAttributes||r.reproductiveCondition?`<p>${esc([r.verbatimAttributes, r.reproductiveCondition].filter(Boolean).join('. '))}</p>`:''}
+    ${r.vernacularName?`<p>Nombre común: ${esc(r.vernacularName)}</p>`:''}
+    <p><b>${b(r.recordedBy,'Colector')}</b> ${esc(r.recordNumber||'')}</p>
+    <div class="foot"><span>${b(r.eventDate||r.verbatimEventDate,'Fecha')}</span><span>Det. ${b(r.identifiedBy,'—')}</span><span>${esc(r.catalogNumber||'')}</span></div>`;
+}
+function renderLabel(){ $('#label').innerHTML = labelHTML(cur ? readFormSafe() : {}); }
+function readFormSafe(){ try{ return $('#form').elements.length ? readForm() : cur; }catch(e){ return cur; } }
+
+/* ---------- GBIF: verificación de nombres ---------- */
+async function checkName(){
+  const raw = $('#f-scientificName').value.trim(); const out = $('#gbif-res');
+  if(!raw){ out.innerHTML = `<div class="msg aviso">Escribe un nombre primero.</div>`; return; }
+  // Solo género + epíteto (+ infraespecífico), sin autor, con el epíteto en minúsculas
+  const w = raw.replace(/\(.*?\)/g,' ').split(/\s+/).filter(Boolean);
+  const keep = [w[0]]; if(w[1] && /^[a-zA-Zë-]+$/.test(w[1])) keep.push(w[1].toLowerCase());
+  const ii = w.findIndex(x=>/^(subsp|ssp|var|f)\.?$/i.test(x)); if(ii>1 && w[ii+1]) keep.push(w[ii].toLowerCase().replace(/\.?$/,'.'), w[ii+1].toLowerCase());
+  const n = keep.join(' ');
+  out.innerHTML = `<div class="msg ok">Consultando GBIF…</div>`;
+  try{
+    const r = await fetch('https://api.gbif.org/v1/species/match?kingdom=Plantae&name='+encodeURIComponent(n)).then(x=>x.json());
+    if(r.matchType==='NONE' || r.matchType==='HIGHERRANK' || !['SPECIES','SUBSPECIES','VARIETY','FORM','GENUS'].includes(r.rank)){ out.innerHTML = `<div class="msg aviso">GBIF no reconoce este nombre. Revisa la ortografía o anótalo como está en la etiqueta.</div>`; return; }
+    const exact = r.matchType==='EXACT' && norm(r.canonicalName)===norm(n);
+    const syn = (r.synonym || r.status==='SYNONYM') ? ` Es un sinónimo: hoy GBIF acepta <i>${esc(r.species||r.scientificName)}</i>. No cambies la etiqueta; avísalo a revisión.` : '';
+    out.innerHTML = `<div class="msg ${exact?'ok':'aviso'}">${exact?'Nombre reconocido':'Coincidencia aproximada'}: <i>${esc(r.canonicalName||r.scientificName)}</i> (${esc(r.family||'familia ?')}, ${esc((r.status||'').toLowerCase())}).${syn}
+      ${r.family?` <button type="button" class="btn sm" data-setfam="${esc(r.family)}">Usar familia ${esc(r.family)}</button>`:''}
+      ${!exact && r.canonicalName?` <button type="button" class="btn sm" data-setsci="${esc(r.canonicalName)}">Usar ${esc(r.canonicalName)}</button>`:''}</div>`;
+  }catch(e){ out.innerHTML = `<div class="msg aviso">Sin conexión con GBIF. La verificación se puede hacer después.</div>`; }
+}
+
+/* ---------- Avance (métricas) ---------- */
+function fmtDur(s){ if(s==null||isNaN(s)) return '—'; s=Math.round(s); return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,'0')} s`; }
+function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function practiceLog(){ try{ return JSON.parse(localStorage.getItem('pliego-practica'))||[]; }catch(e){ return []; } }
+function renderAvance(){
+  const cap = recs.filter(r=>r.status!=='borrador');
+  const rev = recs.filter(r=>r.status==='revisado');
+  const corr = rev.filter(r=>r.correctedInReview);
+  const secs = cap.map(r=>r.captureSeconds).filter(s=>s>0 && s<3600);
+  const med = median(secs);
+  const withWarn = recs.filter(r=>validate(r).length);
+  const withPhoto = recs.filter(r=>r.hasPhoto);
+  const pl = practiceLog();
+  const pAcc = pl.length ? pl.reduce((a,x)=>a+x.ok/x.total,0)/pl.length : null;
+  const byUser = {};
+  cap.forEach(r=>{ const u=r.capturedBy||'—'; (byUser[u] ||= []).push(r.captureSeconds||0); });
+  const fieldWarn = {};
+  recs.forEach(r=>validate(r).forEach(v=>{ fieldWarn[v.k]=(fieldWarn[v.k]||0)+1; }));
+  const fw = Object.entries(fieldWarn).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const lab = k => (FIELDS.find(f=>f.k===k)||{l:k==='usos'?'Usos tradicionales':k}).l;
+  $('#v-avance').innerHTML = `<div class="wrap">
+    <h1>Avance del lote${cfg&&cfg.lote?': '+esc(cfg.lote):''}</h1>
+    <p class="lead">Estas cifras salen del trabajo registrado en esta computadora. Son la evidencia de productividad y calidad que se entrega al herbario con cada lote.</p>
+    <div class="stats">
+      <div class="stat"><div class="n">${cap.length}</div><div class="l">ejemplares capturados</div></div>
+      <div class="stat"><div class="n">${med?fmtDur(med):'—'}</div><div class="l">tiempo mediano por ejemplar</div></div>
+      <div class="stat"><div class="n">${med?Math.round(3600/med):'—'}</div><div class="l">ejemplares por hora (al ritmo mediano)</div></div>
+      <div class="stat"><div class="n">${rev.length?Math.round(100*corr.length/rev.length)+' %':'—'}</div><div class="l">de los revisados necesitó corrección (${corr.length} de ${rev.length})</div></div>
+      <div class="stat"><div class="n">${recs.length?Math.round(100*withWarn.length/recs.length)+' %':'—'}</div><div class="l">con avisos pendientes</div></div>
+      <div class="stat"><div class="n">${recs.length?Math.round(100*withPhoto.length/recs.length)+' %':'—'}</div><div class="l">con fotografía</div></div>
+      <div class="stat"><div class="n">${pAcc!=null?Math.round(100*pAcc)+' %':'—'}</div><div class="l">precisión en práctica (${pl.length} ejemplares)</div></div>
+    </div>
+    <h2>Por capturista</h2>
+    ${Object.keys(byUser).length?`<table><thead><tr><th>Persona</th><th class="n">Ejemplares</th><th class="n">Mediana</th><th class="n">Por hora</th></tr></thead><tbody>${Object.entries(byUser).map(([u,a])=>{const m=median(a.filter(s=>s>0&&s<3600));return `<tr><td>${esc(u)}</td><td class="n">${a.length}</td><td class="n">${fmtDur(m)}</td><td class="n">${m?Math.round(3600/m):'—'}</td></tr>`}).join('')}</tbody></table>`:'<p class="lead">Aún no hay capturas.</p>'}
+    <h2>Campos con más avisos</h2>
+    ${fw.length?`<table><thead><tr><th>Campo</th><th class="n">Registros</th><th>Proporción</th></tr></thead><tbody>${fw.map(([k,n])=>`<tr><td>${esc(lab(k))}</td><td class="n">${n}</td><td><div class="bar"><i style="width:${Math.round(100*n/recs.length)}%"></i></div></td></tr>`).join('')}</tbody></table>`:'<p class="lead">Sin avisos pendientes.</p>'}
+    ${pl.length?`<h2>Prácticas con ejemplares públicos</h2><table><thead><tr><th>Ejemplar</th><th class="n">Tiempo</th><th class="n">Campos correctos</th></tr></thead><tbody>${pl.slice().reverse().slice(0,20).map(p=>`<tr><td><i>${esc(p.name)}</i> · ${esc(p.inst)} ${esc(p.cat)}</td><td class="n">${fmtDur(p.secs)}</td><td class="n">${p.ok} de ${p.total}</td></tr>`).join('')}</tbody></table>`:''}
+  </div>`;
+}
+
+/* ---------- Práctica con ejemplares públicos de GBIF ---------- */
+const PF = ['scientificName','recordedBy','recordNumber','eventDate','municipality','locality','decimalLatitude','decimalLongitude'];
+async function loadPractice(){
+  const v = $('#v-practica');
+  v.innerHTML = `<div class="wrap"><h1>Práctica de captura</h1><p class="lead">Cargando un pliego de Oaxaca ya publicado en GBIF…</p></div>`;
+  try{
+    const base = 'https://api.gbif.org/v1/occurrence/search?country=MX&stateProvince=Oaxaca&basisOfRecord=PRESERVED_SPECIMEN&mediaType=StillImage&kingdomKey=6';
+    // GBIF falla con desplazamientos muy grandes: se elige al azar entre los primeros 3 000
+    let occ = null;
+    for(let t=0;t<4 && !occ;t++){
+      const off = Math.floor(Math.random()*3000);
+      const d = await fetch(`${base}&limit=20&offset=${off}`, {signal:AbortSignal.timeout(15000)}).then(r=>r.json());
+      occ = d.results.find(o=>(o.media||[]).some(m=>/^https:/.test(m.identifier||'')) && o.recordedBy && o.eventDate);
+    }
+    if(!occ) throw new Error('sin ejemplar');
+    practice = {occ, started:Date.now()};
+    renderPractice();
+  }catch(e){
+    v.innerHTML = `<div class="wrap"><h1>Práctica de captura</h1><p class="lead">No se pudo conectar con GBIF. La práctica necesita internet; la captura normal funciona sin conexión.</p><button class="btn" id="p-retry">Intentar de nuevo</button></div>`;
+  }
+}
+function renderPractice(){
+  const o = practice.occ;
+  const img = (o.media.find(m=>/^https:/.test(m.identifier||''))||{}).identifier;
+  $('#v-practica').innerHTML = `<div class="wrap" style="max-width:1300px">
+    <h1>Práctica de captura</h1>
+    <p class="lead">Transcribe la etiqueta de este pliego público como si fuera del herbario. Al terminar, Pliego compara tu captura con el registro publicado y mide tu tiempo. Sirve para entrenar capturistas y medir el flujo antes de trabajar con una colección real.</p>
+    <div class="prac">
+      <div><div class="photo has" id="p-photo" tabindex="0"><img src="${esc(img)}" alt="Pliego de herbario publicado en GBIF" referrerpolicy="no-referrer"></div>
+        <p class="cap" style="margin-top:14px">Imagen: ${esc(o.institutionCode||'')} ${esc(o.catalogNumber||'')} vía GBIF. Licencia: <a href="${esc(o.license||'#')}" target="_blank" rel="noopener">${esc(/zero/.test(o.license||'')?'CC0':((o.license||'').match(/licenses\/([a-z-]+)\/([\d.]+)/)||[]).slice(1).map((x,i)=>i?x:'CC '+x.toUpperCase()).join(' ')||'ver licencia')}</a>. Haz clic en la foto para acercar.</p></div>
+      <form id="p-form"><div class="grid">
+        ${PF.map(k=>{const f=FIELDS.find(x=>x.k===k);return `<div class="f ${f.w||k==='locality'?'w':''}"><label for="p-${k}">${esc(f.l)}</label>${k==='locality'?`<textarea id="p-${k}" name="${k}"></textarea>`:`<input id="p-${k}" name="${k}" ${f.sci?'class="sci"':''} ${f.num?'inputmode="decimal"':''}>`}${k==='eventDate'?'<span class="help">AAAA-MM-DD</span>':''}</div>`}).join('')}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn pri" type="submit">Comparar con el registro publicado</button><button class="btn" type="button" id="p-skip">Otro pliego</button></div>
+      <div id="p-res"></div></form>
+    </div></div>`;
+  const im = $('#p-photo img');
+  im.addEventListener('load', ()=>{ imgFails = 0; });
+  im.addEventListener('error', ()=>{ if(++imgFails < 5){ practice = null; loadPractice(); } else { $('#p-photo').innerHTML = '<div class="ph"><strong>No cargó la imagen</strong>El servidor del herbario de origen no respondió. Pulsa “Otro pliego”.</div>'; } });
+}
+let imgFails = 0;
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function sim(a,b){ const A=new Set(norm(a).split(' ').filter(w=>w.length>2)), B=new Set(norm(b).split(' ').filter(w=>w.length>2)); if(!A.size&&!B.size) return 1; let i=0; A.forEach(w=>B.has(w)&&i++); return i/Math.max(A.size,B.size); }
+function comparePractice(fd){
+  const o = practice.occ, secs = Math.round((Date.now()-practice.started)/1000);
+  const ref = {
+    scientificName: (o.scientificName||'').split(' ').slice(0,2).join(' '),
+    recordedBy: o.recordedBy, recordNumber: o.recordNumber, eventDate:(o.eventDate||'').slice(0,10),
+    municipality: o.municipality||o.county||'', locality:o.locality||o.verbatimLocality||'',
+    decimalLatitude:o.decimalLatitude, decimalLongitude:o.decimalLongitude };
+  const rows = PF.map(k=>{
+    const mine = (fd.get(k)||'').toString().trim(), r = ref[k];
+    if(r==null||r===''){ return {k, mine, r:'(no publicado)', st:null}; }
+    let ok;
+    if(k==='decimalLatitude'||k==='decimalLongitude') ok = mine!=='' && Math.abs(+mine - +r) < 0.01;
+    else if(k==='eventDate') ok = mine && String(r).startsWith(mine);
+    else if(k==='recordNumber' || k==='scientificName') ok = norm(mine)===norm(r);
+    else ok = sim(mine,r) >= 0.6;
+    return {k, mine, r, st:ok};
+  });
+  const scored = rows.filter(x=>x.st!==null), okN = scored.filter(x=>x.st).length;
+  const log = practiceLog(); log.push({at:now(), secs, ok:okN, total:scored.length, name:ref.scientificName, inst:o.institutionCode||'', cat:o.catalogNumber||''});
+  try{ localStorage.setItem('pliego-practica', JSON.stringify(log.slice(-200))); }catch(e){}
+  $('#p-res').innerHTML = `<h2>Resultado: ${okN} de ${scored.length} campos coinciden · ${fmtDur(secs)}</h2>
+    <table class="res"><thead><tr><th>Campo</th><th>Tu captura</th><th>Publicado</th></tr></thead><tbody>
+    ${rows.map(x=>`<tr><td>${esc(FIELDS.find(f=>f.k===x.k).l)}</td><td class="${x.st===null?'':x.st?'ok':'no'}">${esc(x.mine||'—')}</td><td>${esc(x.r)}</td></tr>`).join('')}</tbody></table>
+    <p class="cap" style="margin-top:8px">El registro publicado también puede tener errores o estar interpretado de otra forma: úsalo como referencia, no como verdad absoluta.</p>`;
+}
+
+/* ---------- Exportación ---------- */
+const DWC = ['institutionCode','collectionCode','catalogNumber','basisOfRecord','family','scientificName','scientificNameAuthorship','identifiedBy','dateIdentified','vernacularName','recordedBy','recordNumber','eventDate','verbatimEventDate','country','stateProvince','municipality','locality','decimalLatitude','decimalLongitude','geodeticDatum','verbatimCoordinates','verbatimElevation','minimumElevationInMeters','habitat','verbatimAttributes','reproductiveCondition','establishmentMeans','associatedTaxa','occurrenceRemarks','localitySecurity','localitySecurityReason','associatedMedia','modified'];
+function row(r, mode){
+  const o = {...r, basisOfRecord:'PreservedSpecimen', geodeticDatum: r.decimalLatitude?'WGS84':'', modified:(r.updated||'').slice(0,10),
+    associatedMedia: r.hasPhoto ? photoName(r) : '', localitySecurity: r.localitySecurity?1:0,
+    localitySecurityReason: r.localitySecurity ? 'Especie sensible o a petición del herbario' : ''};
+  if(r.usos && r.usosConsent) o.occurrenceRemarks = [r.occurrenceRemarks, 'Usos (con consentimiento): '+r.usos].filter(Boolean).join(' | ');
+  if(mode==='publico' && r.localitySecurity){
+    o.decimalLatitude = r.decimalLatitude ? (+r.decimalLatitude).toFixed(1) : '';
+    o.decimalLongitude = r.decimalLongitude ? (+r.decimalLongitude).toFixed(1) : '';
+    o.locality = '[Localidad protegida]'; o.verbatimCoordinates=''; o.habitat='';
+  }
+  return DWC.map(k=>o[k]??'');
+}
+const photoName = r => (r.catalogNumber||r.id).replace(/[^\w.-]+/g,'_') + '.jpg';
+function csv(rows){ return '﻿' + rows.map(r=>r.map(v=>{ v=String(v??''); return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(',')).join('\r\n'); }
+function download(name, blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+const stamp = ()=> new Date().toLocaleDateString('sv');
+async function doExport(x){
+  const list = recs.filter(r=>r.status!=='borrador');
+  const pre = `${(cfg&&cfg.inst)||'pliego'}_${stamp()}`;
+  if(x==='symbiota'||x==='publico'){
+    download(`${pre}_${x}.csv`, new Blob([csv([DWC, ...list.map(r=>row(r,x))])],{type:'text/csv;charset=utf-8'}));
+    toast(`${list.length} ejemplares exportados`);
+  } else if(x==='zip'){
+    if(!window.JSZip){ toast('El ZIP necesita internet la primera vez. Exporta el CSV mientras tanto.'); return; }
+    const z = new JSZip(); z.file(`${pre}_symbiota.csv`, csv([DWC, ...list.map(r=>row(r,'symbiota'))]));
+    let n=0; for(const r of list){ const b = await getPhoto(r.id); if(b){ z.file('fotos/'+photoName(r), b); n++; } }
+    download(`${pre}.zip`, await z.generateAsync({type:'blob'})); toast(`ZIP con ${list.length} registros y ${n} fotos`);
+  } else if(x==='etiquetas'){
+    const v = visible(); $('#print').innerHTML = v.map(r=>`<div class="lbl">${labelHTML(r)}</div>`).join('');
+    $('#d-export').close(); setTimeout(()=>window.print(),50);
+  } else if(x==='respaldo'){
+    const photos = {};
+    for(const r of recs){ const b = await getPhoto(r.id); if(b) photos[r.id] = await new Promise(res=>{const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b);}); }
+    download(`${pre}_respaldo.json`, new Blob([JSON.stringify({app:'pliego-captura',v:1,cfg,recs,photos})],{type:'application/json'}));
+    toast('Respaldo descargado');
+  }
+}
+async function restore(file){
+  try{
+    const data = JSON.parse(await file.text());
+    if(data.app!=='pliego-captura') throw 0;
+    let n=0;
+    for(const r of data.recs){ if(!recs.some(x=>x.id===r.id)){ await put(r); recs.push(r); n++; if(data.photos[r.id]){ const b = await (await fetch(data.photos[r.id])).blob(); await putPhoto(r.id,b); } } }
+    toast(`${n} ejemplares restaurados`); renderList();
+  }catch(e){ toast('El archivo no es un respaldo de Pliego Captura.'); }
+}
+
+/* ---------- Ajustes y muestra ---------- */
+function openAjustes(){
+  $('#a-inst').value = cfg?.inst||''; $('#a-col').value = cfg?.col||''; $('#a-user').value = cfg?.user||''; $('#a-rol').value = cfg?.rol||'captura'; $('#a-lote').value = cfg?.lote||'';
+  $('#d-ajustes').showModal();
+}
+function applyCfg(){ $('#lote-txt').textContent = cfg ? `Herbario ${cfg.inst}${cfg.lote?' · '+cfg.lote:''} · ${cfg.user} (${cfg.rol==='revision'?'revisión':'captura'})` : 'Sin lote configurado'; }
+const SAMPLE = [
+  {catalogNumber:'MUESTRA-0001', family:'Asteraceae', scientificName:'Tagetes lucida', scientificNameAuthorship:'Cav.', identifiedBy:'Ejemplo', verbatimEventDate:'12 de octubre de 2019', eventDate:'2019-10-12', recordedBy:'Ejemplo de colector', recordNumber:'s.n.', country:'México', stateProvince:'Oaxaca', municipality:'Ixtlán de Juárez', locality:'Distrito de Ixtlán. Orilla de camino de terracería', verbatimCoordinates:"17°20'N 96°29'W", decimalLatitude:'17.333333', decimalLongitude:'-96.483333', verbatimElevation:'ca. 2000 m', minimumElevationInMeters:'2000', habitat:'Bosque de pino-encino', verbatimAttributes:'Hierba, 60 cm, flores amarillas', reproductiveCondition:'con flor', vernacularName:'Pericón'},
+  {catalogNumber:'MUESTRA-0002', family:'Orchidaceae', scientificName:'Laelia furfuracea', scientificNameAuthorship:'Lindl.', verbatimEventDate:'nov. 2015', eventDate:'2015-11', recordedBy:'Ejemplo de colector', recordNumber:'EC 214', country:'México', stateProvince:'Oaxaca', municipality:'Santa Catarina Ixtepeji', locality:'Epífita sobre encino', decimalLatitude:'17.25', decimalLongitude:'-96.58', habitat:'Bosque de encino', verbatimAttributes:'Epífita', reproductiveCondition:'con flor', localitySecurity:true},
+  {catalogNumber:'MUESTRA-0003', family:'fabaceae', scientificName:'Acacia Farnesiana (L.) Willd.', verbatimEventDate:'3/9/88', recordedBy:'', recordNumber:'1023', country:'México', stateProvince:'Oaxaca', municipality:'', locality:'Valles Centrales', decimalLatitude:'16.9', decimalLongitude:'96.7', verbatimAttributes:'Arbusto'},
+];
+async function loadSample(){
+  for(const s of SAMPLE){
+    if(recs.some(r=>r.catalogNumber===s.catalogNumber)) continue;
+    const r = {...blank(), ...s, status:'capturado', capturedBy:(cfg&&cfg.user)||'Muestra', captureSeconds:90+Math.round(Math.random()*120), institutionCode:(cfg&&cfg.inst)||'MUESTRA', history:[{at:now(),who:'Muestra',what:'Registro de muestra (datos ficticios para probar la herramienta)'}]};
+    await put(r); recs.push(r);
+  }
+  toast('Se cargaron 3 ejemplares de muestra con datos ficticios'); renderList(); edit(recs.find(r=>r.catalogNumber==='MUESTRA-0003').id);
+}
+
+/* ---------- Eventos ---------- */
+document.querySelectorAll('header nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
+function show(v){
+  document.querySelectorAll('header nav button').forEach(b=>b.setAttribute('aria-current', b.dataset.view===v?'page':'false'));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on', s.id==='v-'+v));
+  $('#mtabs').style.display = v==='captura' ? '' : 'none';
+  if(v==='avance') renderAvance();
+  if(v==='practica' && !practice) loadPractice();
+  if(v==='guia') $('#glosario').innerHTML = GLOSARIO.map(([a,b])=>`<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('');
+  if(location.hash.slice(1)!==v) history.replaceState(null,'','#'+v);
+}
+$('#mtabs').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#mtabs button').forEach(x=>x.setAttribute('aria-pressed', x===b));
+  const map={lista:'#c-lista',form:'#c-form',side:'#c-side'};
+  document.querySelectorAll('#v-captura>.col').forEach(c=>c.classList.toggle('mon', c.matches(map[b.dataset.m])));
+});
+$('#q').addEventListener('input', renderList);
+document.querySelector('.chips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; filter=b.dataset.f; document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', c===b)); renderList(); });
+$('#recs').addEventListener('click',e=>{ const b=e.target.closest('button[data-id]'); if(b) edit(b.dataset.id); });
+$('#form').addEventListener('submit',e=>{ e.preventDefault(); save(false); });
+$('#form').addEventListener('input',()=>{ renderLabel(); });
+$('#form').addEventListener('change',e=>{ if(e.target.name){ cur = readForm(); cur._touched = true; const msgs=validate(cur).filter(x=> !(x.k==='catalogNumber' && !cur.catalogNumber && !e.target.matches('#f-catalogNumber'))); // refresca avisos sin perder foco
+  FIELDS.forEach(f=>{ const box=document.getElementById('f-'+f.k+'-m'); if(!box) return; const m=msgs.filter(x=>x.k===f.k); const keep=box.querySelector('#gbif-res'); box.innerHTML=m.map(x=>`<div class="msg ${x.lv}">${esc(x.msg)}</div>`).join(''); if(keep) box.appendChild(keep); const w=box.closest('.f'); w.classList.toggle('has-err',m.some(x=>x.lv==='error')); w.classList.toggle('has-warn',m.length>0&&!m.some(x=>x.lv==='error')); }); } });
+function goStep(i, focusKey){
+  cur = readForm(); step = Math.max(0, Math.min(STEPS.length-1, i)); renderForm();
+  const el = focusKey ? document.getElementById('f-'+focusKey) : $('#form fieldset:not([hidden]) input, #form fieldset:not([hidden]) textarea');
+  if(el){ const d = el.closest('details'); if(d) d.open = true; el.focus({preventScroll:true}); }
+  $('#c-form').scrollTop = 0;
+}
+$('#form').addEventListener('focusin',e=>{
+  const k = (e.target.id||'').replace(/^f-/,''); const f = FIELDS.find(x=>x.k===k); const box = $('#fhelp');
+  if(k==='usos'){ box.innerHTML = `<h3>Usos o notas culturales</h3><p>Lo que la etiqueta diga sobre usos medicinales, rituales o alimenticios, o el nombre de la persona que informó.</p><p>Se guarda como privado. Solo se publica si el herbario tiene el consentimiento de la comunidad.</p>`; return; }
+  if(!f) return;
+  box.innerHTML = `<h3>${esc(f.l)}</h3><p>${esc(f.q||'')}</p>${f.e&&f.e!=='—'?`<p class="cap" style="margin:8px 0 4px">Así suele verse en la etiqueta:</p><p class="ex">${esc(f.e)}</p>`:''}`;
+});
+$('#form').addEventListener('click',async e=>{
+  if(e.target.id==='guiado'){ try{ localStorage.setItem('pliego-guiado', e.target.checked?'si':'no'); }catch(_){} cur = readForm(); step = 0; renderForm(); return; }
+  const s = e.target.closest('[data-step],[data-move],[data-goto]');
+  if(s){ if(s.dataset.step) return goStep(+s.dataset.step); if(s.dataset.move) return goStep(step + +s.dataset.move); if(s.dataset.goto){ const g=STEPS.indexOf(groupOf(s.dataset.goto)); return goStep(g>=0?g:0, s.dataset.goto); } }
+  const t = e.target.closest('[data-tool],[data-setfam],[data-setsci],#b-next,#b-rev,#b-del'); if(!t) return;
+  if(t.id==='b-next') return save(true);
+  if(t.id==='b-rev'){ const r=readForm(); const ch=diff(curOrig,r); r.status='revisado'; r.updated=now(); r.reviewedBy=cfg.user; r.history=[...(r.history||[]), {at:r.updated,who:cfg.user,rol:'revision',what:(ch.length?ch.join('; ')+'; ':'')+'Marcado como revisado'}]; if(ch.length) r.correctedInReview=true; await put(r); recs[recs.findIndex(x=>x.id===r.id)]=r; toast('Ejemplar revisado'); return edit(r.id); }
+  if(t.id==='b-del'){ if(t.dataset.sure){ await del(cur.id); await delPhoto(cur.id); recs=recs.filter(x=>x.id!==cur.id); toast('Ejemplar eliminado'); return newRec(); } t.dataset.sure=1; t.textContent='Confirmar: eliminar'; t.style.color='var(--err)'; return; }
+  if(t.dataset.setfam){ $('#f-family').value=t.dataset.setfam; $('#f-family').dispatchEvent(new Event('change',{bubbles:true})); renderLabel(); return; }
+  if(t.dataset.setsci){ $('#f-scientificName').value=t.dataset.setsci; $('#f-scientificName').dispatchEvent(new Event('change',{bubbles:true})); renderLabel(); return; }
+  const tool = t.dataset.tool;
+  if(tool==='gbif') return checkName();
+  if(tool==='fecha'){ const v=parseFecha($('#f-verbatimEventDate').value); if(v){ $('#f-eventDate').value=v; toast('Fecha interpretada: '+v+'. Confírmala con la etiqueta.'); } else toast('No se pudo interpretar. Escríbela a mano en formato AAAA-MM-DD.'); }
+  if(tool==='coord'){ const c=parseCoords($('#f-verbatimCoordinates').value); if(c){ $('#f-decimalLatitude').value=c.lat; $('#f-decimalLongitude').value=(c.noHemi && /m[eé]xico/i.test($('#f-country').value))?-Math.abs(c.lon):c.lon; toast(c.noHemi?'Convertidas. La etiqueta no indica W: se asumió oeste por ser México.':'Coordenadas convertidas'); } else toast('No se reconocieron dos coordenadas. Captúralas a mano.'); }
+  if(tool==='elev'){ const v=parseElev($('#f-verbatimElevation').value); if(v!=null){ $('#f-minimumElevationInMeters').value=v; toast(`Elevación: ${v} m`); } else toast('No se encontró un número en la elevación.'); }
+  $('#form').dispatchEvent(new Event('change')); cur=readForm(); renderLabel();
+});
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && $('#v-captura').classList.contains('on')){ e.preventDefault(); save(false); }
+  if((e.ctrlKey||e.metaKey) && e.key==='Enter' && $('#v-captura').classList.contains('on')){ e.preventDefault(); save(true); }
+});
+$('#file').addEventListener('change',async e=>{
+  const f = e.target.files[0]; if(!f) return; e.target.value='';
+  if(!recs.some(x=>x.id===cur.id)){ const ok = await save(false); if(!ok) return; }
+  await putPhoto(cur.id, f); const r = recs.find(x=>x.id===cur.id); r.hasPhoto=true; r.history=[...(r.history||[]),{at:now(),who:cfg.user,rol:cfg.rol,what:'Fotografía agregada ('+f.name+')'}]; await put(r);
+  cur.hasPhoto = true; curOrig = {...r}; setPhoto(f); renderList(); toast('Foto guardada');
+});
+$('#b-quitafoto').addEventListener('click',async()=>{ if(!cur||!recs.some(x=>x.id===cur.id)) return; await delPhoto(cur.id); const r=recs.find(x=>x.id===cur.id); r.hasPhoto=false; await put(r); cur.hasPhoto=false; setPhoto(null); renderList(); toast('Foto retirada'); });
+function zoomer(el){
+  el.addEventListener('click',e=>{
+    if(!el.classList.contains('has')) return;
+    const img = el.querySelector('img'); const rect = img.getBoundingClientRect();
+    const fx = (e.clientX-rect.left)/rect.width, fy = (e.clientY-rect.top)/rect.height;
+    el.classList.toggle('z');
+    if(el.classList.contains('z')) requestAnimationFrame(()=>{ el.scrollLeft = fx*img.offsetWidth - el.clientWidth/2; el.scrollTop = fy*img.offsetHeight - el.clientHeight/2; });
+  });
+}
+zoomer($('#photo'));
+$('#v-practica').addEventListener('click',e=>{
+  if(e.target.id==='p-skip'||e.target.id==='p-retry'){ practice=null; loadPractice(); }
+  const p = e.target.closest('#p-photo'); if(p && !p.dataset.z){ p.dataset.z=1; zoomer(p); p.click(); }
+});
+$('#v-practica').addEventListener('submit',e=>{ e.preventDefault(); comparePractice(new FormData(e.target)); });
+$('#b-ajustes').addEventListener('click',openAjustes);
+$('#a-ok').addEventListener('click',()=>{
+  const inst=$('#a-inst').value.trim(), user=$('#a-user').value.trim();
+  if(!inst||!user){ toast('Escribe el código del herbario y tu nombre.'); return; }
+  cfg = {...(cfg||{}), inst, user, col:$('#a-col').value.trim(), rol:$('#a-rol').value, lote:$('#a-lote').value.trim()}; saveCfg(cfg); applyCfg(); $('#d-ajustes').close(); if(cur) renderForm();
+});
+$('#a-demo').addEventListener('click',async()=>{ if(!cfg){ const inst=$('#a-inst').value.trim()||'DEMO', user=$('#a-user').value.trim()||'Equipo Pliego'; cfg={inst,user,col:'',rol:$('#a-rol').value,lote:'Demostración'}; saveCfg(cfg); applyCfg(); } $('#d-ajustes').close(); loadSample(); });
+$('#b-export').addEventListener('click',()=>{ const n=recs.filter(r=>r.status!=='borrador').length; $('#exp-n').textContent = n?`${n} ejemplares listos para exportar.`:'Aún no hay ejemplares guardados.'; $('#d-export').showModal(); });
+$('#d-export').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); if(b) doExport(b.dataset.x); if(e.target.matches('[data-close]')) $('#d-export').close(); });
+$('#restore').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) restore(f); e.target.value=''; });
+window.addEventListener('hashchange',()=>{ const v=location.hash.slice(1); if(['captura','avance','practica','guia'].includes(v)) show(v); });
+
+/* ---------- Inicio ---------- */
+(async()=>{
+  await openDB();
+  recs = await allRecs();
+  applyCfg(); newRec();
+  const v = location.hash.slice(1); if(['avance','practica','guia'].includes(v)) show(v);
+  if(!cfg){ show('guia'); openAjustes(); }
+})();
+}
+</script>
+</body>
+</html>
