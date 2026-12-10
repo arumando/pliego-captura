@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pliego Captura</title>
 <meta name="description" content="Captura de ejemplares de herbario en Darwin Core: fotografía, transcripción verbatim de la etiqueta, validación inmediata, revisión, métricas y exportación para Symbiota y GBIF.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2f6b45">
 <style>
 /* VOICE: herramienta de trabajo tranquila, para horas de captura frente a un pliego.
    IDEA: la estación de captura del herbario; la etiqueta impresa se arma mientras escribes.
    PICTURE: foto del pliego con zoom y, debajo, la etiqueta de herbario en vivo (serif).
    COLOUR/TYPE: blanco de papel, tinta verde-negra, verde pliego como único acento; ámbar y rojo solo para avisos. IBM Plex Sans en la interfaz, Source Serif 4 en la etiqueta.
    LAYOUT: lista | formulario | foto+etiqueta; en móvil se apilan con pestañas. */
+@font-face{font-family:"IBM Plex Sans";src:url(fuentes/plex.woff) format("woff");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans";src:url(fuentes/plex-i.woff) format("woff");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(fuentes/serif.woff) format("woff");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(fuentes/serif-i.woff) format("woff");font-weight:400;font-style:italic;font-display:swap}
 :root{
   color-scheme:light dark;
   --bg:light-dark(#f7f8f5,#121512);
@@ -21,6 +25,7 @@
   --ink:light-dark(#18201a,#e4e8e2);
   --muted:light-dark(#5d675f,#9aa49b);
   --line:light-dark(#dde2da,#2c332c);
+  --field:light-dark(#8a948b,#6b756c);
   --accent:light-dark(#2f6b45,#7fbf92);
   --accent-ink:light-dark(#ffffff,#0f1a12);
   --accent-soft:light-dark(#e6efe8,#1f2c22);
@@ -99,7 +104,7 @@ legend{font-weight:600;font-size:14px;padding-right:10px}
 .f.w{grid-column:1/-1}
 .f label{font-size:13px;color:var(--muted)}
 .f label .req{color:var(--err)}
-.f input,.f textarea,.f select{padding:7px 9px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-size:15px;width:100%}
+.f input,.f textarea,.f select{padding:7px 9px;border:1px solid var(--field);border-radius:var(--r);background:var(--panel);font-size:15px;width:100%}
 .f textarea{min-height:58px;resize:vertical}
 .f input.sci{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:16px}
 .f .row{display:flex;gap:6px}
@@ -126,6 +131,7 @@ kbd{font:12px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-bot
 .photo.has.z{cursor:zoom-out}
 .photo img{display:block;width:100%;height:100%;object-fit:contain}
 .photo.z img{width:260%;height:auto;max-width:none;object-fit:initial}
+#photo:not(.has){aspect-ratio:auto;max-height:none}
 .photo .ph{padding:24px;color:var(--muted);font-size:14px}
 .photo .ph strong{display:block;color:var(--ink);font-weight:500;margin-bottom:4px}
 .photo-actions{display:flex;gap:6px;flex-wrap:wrap}
@@ -143,8 +149,14 @@ kbd{font:12px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-bot
 /* avance */
 #v-avance,#v-practica,#v-guia{overflow:auto;display:none}
 #v-avance.on,#v-practica.on,#v-guia.on{display:block}
-.steps{display:flex;gap:6px;list-style:none;padding:0;margin:12px 0 2px;flex-wrap:wrap}
-.steps button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:3px 12px 3px 3px;display:flex;gap:7px;align-items:center;cursor:pointer;font-size:13.5px;color:var(--muted);min-height:32px}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;list-style:none;padding:0;margin:12px 0 2px}
+.steps button{position:relative;width:100%;border:0;background:none;border-radius:var(--r);padding:4px 2px;display:flex;flex-direction:column;gap:3px;align-items:center;cursor:pointer;font-size:12.5px;line-height:1.2;color:var(--muted);min-height:44px;text-align:center}
+.steps button:hover{color:var(--ink)}
+.steps button[aria-current=step]{font-weight:600}
+.steps .wd{position:absolute;top:3px;left:calc(50% + 10px)}
+.steps .wd.err{background:var(--err)}
+.step-now{display:none;font-size:13.5px;margin:2px 0 0;color:var(--muted)}
+.step-now b{color:var(--ink);font-weight:600}
 .sn{width:24px;height:24px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:inline-grid;place-items:center;font-size:12px;font-weight:600;flex:none;color:var(--ink)}
 .steps button[aria-current=step]{border-color:var(--accent);color:var(--ink)}
 .steps button[aria-current=step] .sn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -155,7 +167,19 @@ kbd{font:12px "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-bot
 details.more{margin-top:14px}
 details.more summary{cursor:pointer;color:var(--accent);font-size:14px;padding:4px 0}
 ul.issues{list-style:none;padding:0;margin:10px 0 0}
-ul.issues li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+ul.issues li{margin-bottom:6px}
+.issue-h{font-size:14.5px;font-weight:600;margin:16px 0 2px}
+.issue-h + .cap{margin:0}
+.issue{display:flex;justify-content:space-between;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:6px 10px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .15s}
+.issue:hover,.issue:focus-visible{border-color:var(--accent)}
+.issue .msg{margin:0}
+.issue .go{font-size:13px;color:var(--accent);flex:none}
+.abrev-b{margin:0 0 8px}
+#d-abrev .d{max-height:70vh;overflow:auto}
+.abrev-q{width:100%;padding:7px 9px;border:1px solid var(--field);border-radius:var(--r);background:var(--panel);margin:0 0 8px}
+#d-abrev.lateral{position:fixed;inset:72px auto 12px 12px;margin:0;width:min(440px,calc(100vw - 24px));max-height:none;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+#d-abrev.lateral[open]{display:flex;flex-direction:column}
+#d-abrev.lateral .d{flex:1;max-height:none}
 .side-b{display:flex;flex-direction:column;gap:16px}
 .fhelp{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;font-size:14px}
 .fhelp h3{margin:0 0 4px;font-size:14.5px;font-weight:600}
@@ -207,6 +231,7 @@ dialog .d{padding:20px 22px}
 dialog h2{margin:0 0 4px;font-size:19px}
 dialog .d p{color:var(--muted);margin:0 0 14px;font-size:14px}
 dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;border-top:1px solid var(--line)}
+dialog .acts .away{margin-right:auto;border-color:transparent;background:none;color:var(--err);text-decoration:underline;text-underline-offset:3px}
 .exp{display:grid;gap:10px}
 .exp button{text-align:left;display:block;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:var(--r);padding:12px 14px;cursor:pointer}
 .exp button:hover{border-color:var(--accent)}
@@ -214,6 +239,13 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;bor
 .exp span{font-size:13px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:var(--r);font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
 .toast.on{opacity:1;transform:translateX(-50%)}
+.net{font-size:13px;color:var(--warn);background:var(--warn-soft);border:1px solid var(--warn);border-radius:99px;padding:3px 10px;cursor:help}
+.btn.resp.warn{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.ask-l{margin:0 0 4px;padding-left:20px;font-size:14px}
+.ask-l:empty{display:none}
+.ask-l li{margin-bottom:4px}
+.st-info{font-size:13px;color:var(--muted);margin:14px 0 0}
+.st-info.warn{color:var(--warn)}
 
 /* etiquetas para imprimir */
 #print{display:none}
@@ -248,7 +280,11 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;bor
   .prac{grid-template-columns:1fr}
   .prac .photo{height:60vh}
   .f input,.f textarea,.f select{font-size:16px}
+  .steps .sl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .steps button{min-height:40px}
+  .step-now{display:block}
 }
+@media(pointer:coarse),(max-width:760px){#timer{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -261,6 +297,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;bor
     <button data-view="practica">Práctica</button>
     <button data-view="guia">Guía</button>
   </nav>
+  <span class="net" id="net" role="status" hidden>Sin conexión</span>
+  <button class="btn resp" id="b-resp" title="Descargar un respaldo completo"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16v13H4zM9 3h6v4H9z"/><path d="M9 13l2 2 4-4"/></svg><span id="resp-txt">Respaldo</span></button>
   <button class="btn" id="b-export"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Exportar</button>
   <button class="btn" id="b-ajustes" aria-label="Ajustes del lote"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
 </header>
@@ -390,17 +428,30 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;padding:12px 22px;bor
       <button data-x="publico"><b>CSV público para GBIF</b><span>Coordenadas de ejemplares sensibles redondeadas a 0.1° y localidad retirada. Nunca incluye usos tradicionales.</span></button>
       <button data-x="zip"><b>ZIP con fotos y CSV de Symbiota</b><span>Fotos nombradas con el número de catálogo, listas para el cargador de imágenes.</span></button>
       <button data-x="etiquetas"><b>Imprimir etiquetas</b><span>Etiquetas de herbario de los ejemplares de la lista actual, dos por fila.</span></button>
-      <button data-x="respaldo"><b>Respaldo completo (JSON)</b><span>Incluye fotos, historial y campos privados. Para pasar el trabajo a otra computadora.</span></button>
+      <button data-x="respaldo"><b>Respaldo completo (JSON)</b><span>Incluye fotos, historial y campos privados, como usos tradicionales. Para pasar el trabajo a otra computadora. No lo compartas fuera del herbario.</span></button>
     </div>
+    <p class="st-info" id="st-info"></p>
     <div style="margin-top:14px"><label class="btn sm">Restaurar respaldo<input type="file" accept=".json,application/json" id="restore" class="sr"></label></div>
   </div>
   <div class="acts"><button class="btn" data-close>Cerrar</button></div>
 </dialog>
 
+<dialog id="d-ask" aria-labelledby="ask-t">
+  <div class="d"><h2 id="ask-t"></h2><p id="ask-p"></p><ul id="ask-l" class="ask-l"></ul></div>
+  <div class="acts" id="ask-acts"></div>
+</dialog>
+
+<dialog id="d-abrev" aria-labelledby="abrev-t">
+  <div class="d"><h2 id="abrev-t">Abreviaturas de las etiquetas</h2><p>Cópialas tal como aparecen en la etiqueta, sin expandirlas. Esta tabla solo sirve para entenderlas.</p>
+  <input type="search" id="abrev-q" class="abrev-q" placeholder="Buscar: cf., s.n., Det." aria-label="Buscar abreviatura">
+  <table class="stack"><thead><tr><th>En la etiqueta</th><th>Significa</th></tr></thead><tbody id="abrev-b"></tbody></table></div>
+  <div class="acts"><button type="button" class="btn pri" data-close>Volver a la captura</button></div>
+</dialog>
+
 <div id="print"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="jszip.min.js" defer></script>
 <script>
 {
 /* ---------- Campos (Darwin Core; reglas de captura de la guía DGRU-UNAM 2020) ---------- */
@@ -668,7 +719,7 @@ function fieldHTML(f, r, msgs){
   const cls = m.some(x=>x.lv==='error')?'has-err':m.length?'has-warn':'';
   const id = 'f-'+f.k;
   const val = esc(r[f.k]);
-  const attrs = `id="${id}" name="${f.k}" ${f.list?`list="dl-${f.list}"`:''} ${f.num?'inputmode="decimal"':''} ${f.sci?'class="sci"':''} aria-describedby="${id}-m"`;
+  const attrs = `id="${id}" name="${f.k}" ${f.list?`list="dl-${f.list}"`:''} ${f.num?'inputmode="decimal"':''} ${f.sci?'class="sci"':''} aria-describedby="${id}-m" ${m.some(x=>x.lv==='error')?'aria-invalid="true"':''}`;
   const input = f.area ? `<textarea ${attrs}>${val}</textarea>` : `<input ${attrs} value="${val}">`;
   const tool = f.tool==='fecha' ? `<button type="button" class="btn sm" data-tool="fecha">Interpretar</button>`
     : f.tool==='coord' ? `<button type="button" class="btn sm" data-tool="coord">Convertir</button>`
@@ -689,7 +740,7 @@ const TIPS = {
   'Lugar':'Si la etiqueta no tiene coordenadas, deja esos campos vacíos. Nunca las calcules ni las inventes en la captura.',
   'Descripción':'Muchas etiquetas no traen todos estos datos. Llena solo lo que sí aparece.',
 };
-let step = 0;
+let step = 0, fromReview = false;
 function guided(){ try{ return localStorage.getItem('pliego-guiado')!=='no'; }catch(e){ return true; } }
 function groupOf(k){ return k==='usos' ? 'Comunidad' : (FIELDS.find(f=>f.k===k)||{}).g; }
 function renderForm(){
@@ -705,16 +756,19 @@ function renderForm(){
     const main = FIELDS.filter(f=>f.g===g && !f.adv), adv = FIELDS.filter(f=>f.g===g && f.adv);
     return `<fieldset ${hide(g)}><legend>${esc(g)}</legend>
       ${G && TIPS[g]?`<p class="tip">${esc(TIPS[g])}</p>`:''}
+      ${['Planta','Colecta','Lugar'].includes(g)?`<button type="button" class="btn sm abrev-b" data-abrev>¿Qué significa una abreviatura?</button>`:''}
       <div class="grid">${main.map(f=>fieldHTML(f,r,msgs)).join('')}</div>
       ${adv.length?`<details class="more" ${adv.some(f=>r[f.k] && r[f.k]!==f.def)?'open':''}><summary>Más datos (solo si la etiqueta los trae)</summary><div class="grid">${adv.map(f=>fieldHTML(f,r,msgs)).join('')}</div></details>`:''}
       ${g==='Lugar'?`<div class="private" style="background:var(--accent-soft)"><label class="check"><input type="checkbox" name="localitySecurity" ${r.localitySecurity?'checked':''}><span><b>Ocultar el lugar al publicar.</b> Márcalo si es una orquídea, cactácea u otra especie en riesgo (NOM-059-SEMARNAT-2010), o si el herbario o la comunidad lo piden. Si dudas, márcalo y avisa a revisión.</span></label></div>`:''}
     </fieldset>`;
   };
-  const stepper = G ? `<ol class="steps" aria-label="Pasos de la captura">${STEPS.map((s,i)=>{const w=all.some(m=>groupOf(m.k)===s); return `<li><button type="button" data-step="${i}" aria-current="${i===step?'step':'false'}"><span class="sn">${i+1}</span>${esc(s)}${w&&s!=='Revisar'&&(!isNew||r._touched)?'<span class="wd" title="Tiene avisos"></span>':''}</button></li>`}).join('')}</ol>` : '';
+  const stepper = G ? `<ol class="steps" aria-label="Pasos de la captura">${STEPS.map((s,i)=>{const w=all.some(m=>groupOf(m.k)===s), e=all.some(m=>groupOf(m.k)===s&&m.lv==='error'); return `<li><button type="button" data-step="${i}" aria-current="${i===step?'step':'false'}"><span class="sn">${i+1}</span><span class="sl">${esc(s)}</span>${w&&s!=='Revisar'&&(!isNew||r._touched)?`<span class="wd ${e?'err':''}" title="${e?'Tiene algo por corregir':'Tiene avisos'}"></span>`:''}</button></li>`}).join('')}</ol><p class="step-now" aria-hidden="true">Paso ${step+1} de ${STEPS.length}: <b>${esc(STEPS[step])}</b></p>` : '';
+  const errs = all.filter(m=>m.lv==='error'), avis = all.filter(m=>m.lv!=='error');
+  const issueList = L => `<ul class="issues">${L.map(m=>`<li><button type="button" class="issue" data-goto="${esc(m.k)}"><span class="msg ${m.lv}">${esc(m.msg)}</span><span class="go">Ir al campo</span></button></li>`).join('')}</ul>`;
   const review = `<fieldset ${hide('Revisar')}><legend>Revisar antes de guardar</legend>
-    ${all.length?`<p class="tip" style="background:var(--warn-soft);color:var(--warn)">Hay ${all.length} aviso${all.length>1?'s':''}. Los avisos no impiden guardar: son puntos para revisar contra la etiqueta.</p>
-      <ul class="issues">${all.map(m=>`<li><span class="msg ${m.lv}">${esc(m.msg)}</span> <button type="button" class="btn sm" data-goto="${esc(m.k)}">Ir al campo</button></li>`).join('')}</ul>`
-      :`<p class="tip">Todo en orden. Revisa la etiqueta de la derecha contra el pliego y guarda.</p>`}
+    ${errs.length?`<h3 class="issue-h">Por corregir (${errs.length})</h3><p class="cap">Sin esto no se puede guardar.</p>${issueList(errs)}`:''}
+    ${avis.length?`<h3 class="issue-h">Para revisar (${avis.length})</h3><p class="cap">No impiden guardar. Compáralos con la etiqueta: si la etiqueta no trae el dato, déjalo así.</p>${issueList(avis)}`:''}
+    ${!all.length?`<p class="tip">Todo en orden. Revisa la etiqueta de la derecha contra el pliego y guarda.</p>`:''}
   </fieldset>`;
   $('#form').innerHTML = `${datalists()}
     <div class="form-top">
@@ -736,6 +790,7 @@ function renderForm(){
     ${review}
     ${r.history && r.history.length ? `<fieldset ${hide('Revisar')}><legend>Historial de cambios</legend><table><thead><tr><th>Cuándo</th><th>Quién</th><th>Qué cambió</th></tr></thead><tbody>${r.history.slice().reverse().slice(0,30).map(h=>`<tr><td>${esc(new Date(h.at).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}))}</td><td>${esc(h.who)}${h.rol==='revision'?' (revisión)':''}</td><td>${esc(h.what)}</td></tr>`).join('')}</tbody></table></fieldset>`:''}
     <div class="savebar">
+      ${G&&fromReview&&step<STEPS.length-1?`<button type="button" class="btn" data-step="${STEPS.length-1}">Volver a Revisar${all.length?` (${pl(all.length,'pendiente','pendientes')})`:''}</button>`:''}
       ${G?`<button type="button" class="btn" data-move="-1" ${step===0?'disabled':''}>Anterior</button>${step<STEPS.length-1?`<button type="button" class="btn pri" data-move="1">Siguiente: ${esc(STEPS[step+1])}</button>`:''}`:''}
       <button type="submit" class="btn ${G&&step<STEPS.length-1?'':'pri'}">Guardar</button>
       <button type="button" class="btn" id="b-next">Guardar y nuevo</button>
@@ -757,7 +812,8 @@ function readForm(){
 function diff(a,b){
   const keys = [...FIELDS.map(f=>f.k),'usos','usosConsent','localitySecurity'];
   const lab = k => (FIELDS.find(f=>f.k===k)||{l:{usos:'Usos',usosConsent:'Consentimiento',localitySecurity:'Ocultar localidad'}[k]}).l;
-  return keys.filter(k=> String(a[k]??'') !== String(b[k]??'')).map(k=> `${lab(k)}: “${String(a[k]??'')||'vacío'}” → “${String(b[k]??'')||'vacío'}”`);
+  const v = x => (x==null || x===false) ? '' : String(x); // undefined y false cuentan como vacío
+  return keys.filter(k=> v(a[k]) !== v(b[k])).map(k=> `${lab(k)}: “${v(a[k])||'vacío'}” → “${v(b[k])||'vacío'}”`);
 }
 async function save(openNew){
   const r = readForm();
@@ -776,14 +832,15 @@ async function save(openNew){
   await put(r);
   const i = recs.findIndex(x=>x.id===r.id); if(i>=0) recs[i]=r; else recs.push(r);
   cfg.carry = {country:r.country, stateProvince:r.stateProvince, municipality:r.municipality, recordedBy:r.recordedBy, identifiedBy:r.identifiedBy}; saveCfg(cfg);
+  clearDraft(); renderBackup(); remindBackup();
   toast(isNew?`Ejemplar ${r.catalogNumber} guardado`:'Cambios guardados');
   if(openNew) newRec(); else edit(r.id);
   return true;
 }
-function newRec(){ cur = blank(); curOrig = {...cur}; startedAt = Date.now(); step = 0; setPhoto(null); renderForm(); const f=$('#f-catalogNumber'); f&&f.focus(); f&&f.select(); }
+function newRec(){ fromReview = false; cur = blank(); curOrig = {...cur}; startedAt = Date.now(); step = 0; setPhoto(null); renderForm(); const f=$('#f-catalogNumber'); f&&f.focus(); f&&f.select(); }
 async function edit(id){
   const r = recs.find(x=>x.id===id); if(!r) return;
-  cur = {...r}; curOrig = {...r}; startedAt = null;
+  cur = {...r}; curOrig = {...r}; startedAt = null; fromReview = false;
   setPhoto(await getPhoto(id)); renderForm();
 }
 let pendingPhoto = undefined; // blob pendiente para registro nuevo
@@ -961,14 +1018,30 @@ const photoName = r => (r.catalogNumber||r.id).replace(/[^\w.-]+/g,'_') + '.jpg'
 function csv(rows){ return '﻿' + rows.map(r=>r.map(v=>{ v=String(v??''); return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(',')).join('\r\n'); }
 function download(name, blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
 const stamp = ()=> new Date().toLocaleDateString('sv');
+// Antes de exportar datos: decir qué sale, qué queda fuera y qué tiene pendientes
+async function preExport(x, list){
+  const fuera = recs.length - list.length;
+  const conAv = list.filter(r=>validate(r).length);
+  const sinRev = list.filter(r=>r.status!=='revisado');
+  const items = [];
+  if(fuera) items.push(`${pl(fuera,'borrador queda','borradores quedan')} fuera porque no están terminados.`);
+  if(conAv.length) items.push(`${pl(conAv.length,'ejemplar tiene','ejemplares tienen')} avisos sin atender: ${conAv.slice(0,4).map(r=>r.catalogNumber).join(', ')}${conAv.length>4?'…':''}`);
+  if(sinRev.length) items.push(`${pl(sinRev.length,'ejemplar no ha','ejemplares no han')} pasado por revisión.`);
+  if(x==='publico'){ const n = list.filter(r=>r.localitySecurity).length; if(n) items.push(`${pl(n,'ejemplar sensible sale','ejemplares sensibles salen')} con la localidad retirada y las coordenadas redondeadas.`); }
+  if(!list.length){ toast('No hay ejemplares terminados para exportar. Guarda al menos uno.'); return false; }
+  if(!items.length) return true;
+  return await ask('Antes de exportar', `Se van a exportar ${pl(list.length,'ejemplar','ejemplares')}. Revisa esto:`,
+    [{t:'Cancelar',v:'cancel'},{t:'Exportar',v:'ok',pri:true}], items) === 'ok';
+}
 async function doExport(x){
   const list = recs.filter(r=>r.status!=='borrador');
+  if(['symbiota','publico','zip'].includes(x) && !await preExport(x, list)) return;
   const pre = `${(cfg&&cfg.inst)||'pliego'}_${stamp()}`;
   if(x==='symbiota'||x==='publico'){
     download(`${pre}_${x}.csv`, new Blob([csv([DWC, ...list.map(r=>row(r,x))])],{type:'text/csv;charset=utf-8'}));
     toast(`${list.length} ejemplares exportados`);
   } else if(x==='zip'){
-    if(!window.JSZip){ toast('El ZIP necesita internet la primera vez. Exporta el CSV mientras tanto.'); return; }
+    if(!window.JSZip){ toast('No se pudo cargar el módulo del ZIP. Recarga la página e intenta de nuevo.'); return; }
     const z = new JSZip(); z.file(`${pre}_symbiota.csv`, csv([DWC, ...list.map(r=>row(r,'symbiota'))]));
     let n=0; for(const r of list){ const b = await getPhoto(r.id); if(b){ z.file('fotos/'+photoName(r), b); n++; } }
     download(`${pre}.zip`, await z.generateAsync({type:'blob'})); toast(`ZIP con ${list.length} registros y ${n} fotos`);
@@ -979,17 +1052,143 @@ async function doExport(x){
     const photos = {};
     for(const r of recs){ const b = await getPhoto(r.id); if(b) photos[r.id] = await new Promise(res=>{const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b);}); }
     download(`${pre}_respaldo.json`, new Blob([JSON.stringify({app:'pliego-captura',v:1,cfg,recs,photos})],{type:'application/json'}));
-    toast('Respaldo descargado');
+    try{ localStorage.setItem(RESP_KEY, now()); }catch(e){} renderBackup(); storageInfo();
+    toast('Respaldo descargado. Guárdalo fuera de esta computadora (USB o nube del herbario).');
   }
 }
+const pl = (n, uno, varios) => `${n} ${n===1?uno:varios}`;
 async function restore(file){
+  let data;
+  try{ data = JSON.parse(await file.text()); if(data.app!=='pliego-captura' || !Array.isArray(data.recs)) throw 0; }
+  catch(e){ toast('El archivo no es un respaldo de Pliego Captura.'); return; }
+  if(!await guard()) return;
+  const nuevos = [], recientes = [], conservados = [];
+  for(const r of data.recs){
+    const mine = recs.find(x=>x.id===r.id);
+    if(!mine) nuevos.push(r);
+    else if((r.updated||'') > (mine.updated||'')) recientes.push(r);
+    else conservados.push(r);
+  }
+  if(!nuevos.length && !recientes.length){ toast(`Nada que restaurar: tus ${conservados.length} ejemplares ya están igual o más actualizados.`); return; }
+  const a = await ask('Restaurar respaldo',
+    'Esto es lo que pasará con los ejemplares del respaldo:',
+    [{t:'Cancelar',v:'cancel'},{t:'Restaurar',v:'ok',pri:true}],
+    [pl(nuevos.length,'ejemplar nuevo: se agrega','ejemplares nuevos: se agregan'),
+     pl(recientes.length,'más reciente en el respaldo: reemplaza tu versión','más recientes en el respaldo: reemplazan tu versión') + (recientes.length?' ('+recientes.slice(0,4).map(r=>r.catalogNumber||'sin número').join(', ')+(recientes.length>4?'…':'')+')':'') + '.',
+     pl(conservados.length,'igual o más antiguo en el respaldo: se conserva tu versión','iguales o más antiguos en el respaldo: se conserva tu versión') + '.'].map(x=>x.replace(/([^.])$/,'$1.')));
+  if(a!=='ok') return;
+  const who = (cfg&&cfg.user)||'—';
+  for(const r of [...nuevos, ...recientes]){
+    const rr = {...r, history:[...(r.history||[]), {at:now(), who, rol:(cfg&&cfg.rol)||'', what:'Restaurado desde un respaldo'}]};
+    await put(rr);
+    const i = recs.findIndex(x=>x.id===rr.id); if(i>=0) recs[i]=rr; else recs.push(rr);
+    if(data.photos && data.photos[r.id]){ const b = await (await fetch(data.photos[r.id])).blob(); await putPhoto(r.id,b); }
+  }
+  toast(`Restaurados: ${nuevos.length} nuevos y ${recientes.length} actualizados.`);
+  renderList(); renderBackup();
+  if(cur && recs.some(x=>x.id===cur.id)) edit(cur.id);
+}
+
+/* ---------- Protección del trabajo (fase A) ---------- */
+// Diálogo de confirmación reutilizable: devuelve el valor del botón pulsado o 'cancel'
+function ask(title, text, buttons, items){
+  return new Promise(res=>{
+    const d = $('#d-ask');
+    $('#ask-t').textContent = title; $('#ask-p').textContent = text;
+    $('#ask-l').innerHTML = (items||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+    $('#ask-acts').innerHTML = buttons.map(b=>`<button type="button" class="btn ${b.pri?'pri':''} ${b.away?'away':''}" data-r="${b.v}" ${b.focus?'data-focus':''}>${esc(b.t)}</button>`).join('');
+    const done = v=>{ d.onclick = null; d.oncancel = null; if(d.open) d.close(); res(v); };
+    d.onclick = e=>{ const b = e.target.closest('[data-r]'); if(b) done(b.dataset.r); };
+    d.oncancel = e=>{ e.preventDefault(); done('cancel'); };
+    d.showModal(); const f = $('#ask-acts [data-focus]') || $('#ask-acts .pri'); f && f.focus();
+  });
+}
+function formOpen(){ return !!(cur && $('#form') && $('#form').elements.length); }
+function isDirty(){ return formOpen() && diff(curOrig, readForm()).length > 0; }
+// Antes de cambiar de ejemplar: guardar, descartar o seguir editando
+async function guard(){
+  if(!isDirty()) return true;
+  const r = readForm();
+  const ch = diff(curOrig, r);
+  const a = await ask('Hay cambios sin guardar',
+    `${r.catalogNumber || 'Este ejemplar'} tiene ${ch.length} ${ch.length===1?'cambio':'cambios'} sin guardar.`,
+    [{t:'Descartar cambios',v:'discard',away:true},{t:'Seguir editando',v:'cancel',focus:true},{t:'Guardar',v:'save',pri:true}], ch.slice(0,5));
+  if(a==='cancel') return false;
+  if(a==='save') return await save(false);
+  clearDraft(); return true;
+}
+
+// Borrador automático en este navegador: se recupera si se cierra la pestaña o se va la luz
+const DRAFT_KEY = 'pliego-borrador';
+function saveDraft(){
   try{
-    const data = JSON.parse(await file.text());
-    if(data.app!=='pliego-captura') throw 0;
-    let n=0;
-    for(const r of data.recs){ if(!recs.some(x=>x.id===r.id)){ await put(r); recs.push(r); n++; if(data.photos[r.id]){ const b = await (await fetch(data.photos[r.id])).blob(); await putPhoto(r.id,b); } } }
-    toast(`${n} ejemplares restaurados`); renderList();
-  }catch(e){ toast('El archivo no es un respaldo de Pliego Captura.'); }
+    if(!isDirty()){ localStorage.removeItem(DRAFT_KEY); return; }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({cur:readForm(), orig:curOrig, step, startedAt, at:now()}));
+  }catch(e){}
+}
+function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} }
+let draftTimer = null;
+function scheduleDraft(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1500); }
+async function offerDraft(){
+  let d = null; try{ d = JSON.parse(localStorage.getItem(DRAFT_KEY)); }catch(e){}
+  if(!d || !d.cur) return;
+  const saved = recs.find(x=>x.id===d.cur.id);
+  if(saved && (saved.updated||'') > (d.at||'')){ clearDraft(); return; } // ya se guardó una versión más nueva
+  const when = new Date(d.at).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'});
+  const a = await ask('Recuperar trabajo sin guardar',
+    `Encontramos un borrador de ${d.cur.catalogNumber || 'un ejemplar nuevo'} del ${when} que no se guardó.`,
+    [{t:'Descartar borrador',v:'discard',away:true},{t:'Recuperar',v:'ok',pri:true}]);
+  if(a!=='ok'){ clearDraft(); return; }
+  cur = d.cur; curOrig = d.orig || (saved ? {...saved} : blank()); step = d.step||0; startedAt = d.startedAt || Date.now();
+  setPhoto(saved ? await getPhoto(saved.id) : null); renderForm(); show('captura');
+  toast('Borrador recuperado. Revísalo y guarda.');
+}
+
+// Almacenamiento persistente y recordatorio de respaldo
+const RESP_KEY = 'pliego-respaldo';
+let persisted = null;
+async function askPersist(){
+  try{
+    if(!navigator.storage || !navigator.storage.persist) return;
+    persisted = await navigator.storage.persisted();
+    if(!persisted) persisted = await navigator.storage.persist();
+  }catch(e){}
+}
+function lastBackup(){ try{ return localStorage.getItem(RESP_KEY)||''; }catch(e){ return ''; } }
+function sinceBackup(){ const t = lastBackup(); return recs.filter(r=>(r.updated||r.created||'') > t).length; }
+function ago(iso){
+  const m = Math.round((Date.now()-new Date(iso))/60000);
+  if(m<1) return 'hace un momento'; if(m<60) return `hace ${m} min`;
+  const h = Math.round(m/60); if(h<24) return `hace ${h} h`;
+  const d = Math.round(h/24); return `hace ${d} ${d===1?'día':'días'}`;
+}
+function renderBackup(){
+  const t = lastBackup(), n = sinceBackup(), b = $('#b-resp');
+  const old = t && (Date.now()-new Date(t)) > 864e5;
+  $('#resp-txt').textContent = !recs.length ? 'Respaldo' : !t ? 'Sin respaldo' : n ? `${n} sin respaldar` : 'Respaldo al día';
+  b.title = (t ? `Último respaldo: ${ago(t)}.` : 'Aún no has hecho ningún respaldo.') + ' Haz clic para descargar uno completo.';
+  b.classList.toggle('warn', recs.length>0 && (!t || n>=10 || (old && n>0)));
+}
+let remindedAt = 0;
+function remindBackup(){
+  const n = sinceBackup();
+  if(n >= 15 && n - remindedAt >= 15){ remindedAt = n; setTimeout(()=>toast(`Llevas ${n} ejemplares sin respaldar. Usa el botón Respaldo de arriba.`), 2300); }
+}
+async function storageInfo(){
+  const el = $('#st-info'); if(!el) return;
+  const t = lastBackup();
+  let txt = t ? `Último respaldo: ${ago(t)}. ` : 'Todavía no hay ningún respaldo. ';
+  try{
+    if(navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); txt += `Datos en este navegador: ${(e.usage/1048576).toFixed(1)} MB. `; }
+  }catch(e){}
+  txt += persisted ? 'El navegador protege estos datos y no los borrará para liberar espacio.' : 'El navegador podría borrar estos datos si se queda sin espacio o si alguien borra el historial: haz respaldos seguido.';
+  el.textContent = txt; el.classList.toggle('warn', !persisted);
+}
+
+// Aviso de conexión: sin internet todo funciona salvo verificar nombres en GBIF y la Práctica
+function renderNet(){
+  const n = $('#net'); n.hidden = navigator.onLine;
+  n.title = 'Puedes capturar, revisar, exportar y respaldar. Verificar nombres en GBIF y la Práctica necesitan internet.';
 }
 
 /* ---------- Ajustes y muestra ---------- */
@@ -1031,13 +1230,13 @@ $('#mtabs').addEventListener('click',e=>{
 });
 $('#q').addEventListener('input', renderList);
 document.querySelector('.chips').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; filter=b.dataset.f; document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', c===b)); renderList(); });
-$('#recs').addEventListener('click',e=>{ const b=e.target.closest('button[data-id]'); if(b) edit(b.dataset.id); });
+$('#recs').addEventListener('click',async e=>{ const b=e.target.closest('button[data-id]'); if(!b || (cur && b.dataset.id===cur.id)) return; if(await guard()) edit(b.dataset.id); });
 $('#form').addEventListener('submit',e=>{ e.preventDefault(); save(false); });
-$('#form').addEventListener('input',()=>{ renderLabel(); });
+$('#form').addEventListener('input',()=>{ renderLabel(); scheduleDraft(); });
 $('#form').addEventListener('change',e=>{ if(e.target.name){ cur = readForm(); cur._touched = true; const msgs=validate(cur).filter(x=> !(x.k==='catalogNumber' && !cur.catalogNumber && !e.target.matches('#f-catalogNumber'))); // refresca avisos sin perder foco
   FIELDS.forEach(f=>{ const box=document.getElementById('f-'+f.k+'-m'); if(!box) return; const m=msgs.filter(x=>x.k===f.k); const keep=box.querySelector('#gbif-res'); box.innerHTML=m.map(x=>`<div class="msg ${x.lv}">${esc(x.msg)}</div>`).join(''); if(keep) box.appendChild(keep); const w=box.closest('.f'); w.classList.toggle('has-err',m.some(x=>x.lv==='error')); w.classList.toggle('has-warn',m.length>0&&!m.some(x=>x.lv==='error')); }); } });
 function goStep(i, focusKey){
-  cur = readForm(); step = Math.max(0, Math.min(STEPS.length-1, i)); renderForm();
+  cur = readForm(); step = Math.max(0, Math.min(STEPS.length-1, i)); if(step===STEPS.length-1) fromReview = false; renderForm();
   const el = focusKey ? document.getElementById('f-'+focusKey) : $('#form fieldset:not([hidden]) input, #form fieldset:not([hidden]) textarea');
   if(el){ const d = el.closest('details'); if(d) d.open = true; el.focus({preventScroll:true}); }
   $('#c-form').scrollTop = 0;
@@ -1050,8 +1249,9 @@ $('#form').addEventListener('focusin',e=>{
 });
 $('#form').addEventListener('click',async e=>{
   if(e.target.id==='guiado'){ try{ localStorage.setItem('pliego-guiado', e.target.checked?'si':'no'); }catch(_){} cur = readForm(); step = 0; renderForm(); return; }
+  if(e.target.closest('[data-abrev]')){ openAbrev(); return; }
   const s = e.target.closest('[data-step],[data-move],[data-goto]');
-  if(s){ if(s.dataset.step) return goStep(+s.dataset.step); if(s.dataset.move) return goStep(step + +s.dataset.move); if(s.dataset.goto){ const g=STEPS.indexOf(groupOf(s.dataset.goto)); return goStep(g>=0?g:0, s.dataset.goto); } }
+  if(s){ if(s.dataset.step) return goStep(+s.dataset.step); if(s.dataset.move) return goStep(step + +s.dataset.move); if(s.dataset.goto){ fromReview = true; const g=STEPS.indexOf(groupOf(s.dataset.goto)); return goStep(g>=0?g:0, s.dataset.goto); } }
   const t = e.target.closest('[data-tool],[data-setfam],[data-setsci],#b-next,#b-rev,#b-del'); if(!t) return;
   if(t.id==='b-next') return save(true);
   if(t.id==='b-rev'){ const r=readForm(); const ch=diff(curOrig,r); r.status='revisado'; r.updated=now(); r.reviewedBy=cfg.user; r.history=[...(r.history||[]), {at:r.updated,who:cfg.user,rol:'revision',what:(ch.length?ch.join('; ')+'; ':'')+'Marcado como revisado'}]; if(ch.length) r.correctedInReview=true; await put(r); recs[recs.findIndex(x=>x.id===r.id)]=r; toast('Ejemplar revisado'); return edit(r.id); }
@@ -1098,7 +1298,20 @@ $('#a-ok').addEventListener('click',()=>{
   cfg = {...(cfg||{}), inst, user, col:$('#a-col').value.trim(), rol:$('#a-rol').value, lote:$('#a-lote').value.trim()}; saveCfg(cfg); applyCfg(); $('#d-ajustes').close(); if(cur) renderForm();
 });
 $('#a-demo').addEventListener('click',async()=>{ if(!cfg){ const inst=$('#a-inst').value.trim()||'DEMO', user=$('#a-user').value.trim()||'Equipo Pliego'; cfg={inst,user,col:'',rol:$('#a-rol').value,lote:'Demostración'}; saveCfg(cfg); applyCfg(); } $('#d-ajustes').close(); loadSample(); });
-$('#b-export').addEventListener('click',()=>{ const n=recs.filter(r=>r.status!=='borrador').length; $('#exp-n').textContent = n?`${n} ejemplares listos para exportar.`:'Aún no hay ejemplares guardados.'; $('#d-export').showModal(); });
+$('#b-resp').addEventListener('click',()=>doExport('respaldo'));
+window.addEventListener('beforeunload',e=>{ if(isDirty()){ saveDraft(); e.preventDefault(); e.returnValue=''; } });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveDraft(); });
+$('#b-export').addEventListener('click',()=>{ storageInfo(); const n=recs.filter(r=>r.status!=='borrador').length; $('#exp-n').textContent = n?`${n} ejemplares listos para exportar.`:'Aún no hay ejemplares guardados.'; $('#d-export').showModal(); });
+// Abreviaturas: en pantallas anchas se abre a la izquierda sin bloquear, para poder ver la foto del pliego al mismo tiempo
+function openAbrev(){
+  const d = $('#d-abrev'); if(d.open){ $('#abrev-q').focus(); return; }
+  $('#abrev-b').innerHTML = $('#glosario').innerHTML; $('#abrev-q').value = '';
+  const ancho = matchMedia('(min-width:761px)').matches;
+  d.classList.toggle('lateral', ancho); ancho ? d.show() : d.showModal(); $('#abrev-q').focus();
+}
+$('#abrev-q').addEventListener('input',e=>{ const q = e.target.value.trim().toLowerCase(); $('#abrev-b').querySelectorAll('tr').forEach(tr=>tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q)); });
+$('#d-abrev').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.preventDefault(); $('#d-abrev').close(); } });
+$('#d-abrev').addEventListener('click',e=>{ if(e.target.matches('[data-close]')) $('#d-abrev').close(); });
 $('#d-export').addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); if(b) doExport(b.dataset.x); if(e.target.matches('[data-close]')) $('#d-export').close(); });
 $('#restore').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) restore(f); e.target.value=''; });
 window.addEventListener('hashchange',()=>{ const v=location.hash.slice(1); if(['captura','avance','practica','guia'].includes(v)) show(v); });
@@ -1107,7 +1320,11 @@ window.addEventListener('hashchange',()=>{ const v=location.hash.slice(1); if(['
 (async()=>{
   await openDB();
   recs = await allRecs();
-  applyCfg(); newRec();
+  applyCfg(); newRec(); renderBackup();
+  renderNet(); addEventListener('online', renderNet); addEventListener('offline', renderNet);
+  if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  askPersist();
+  await offerDraft();
   const v = location.hash.slice(1); if(['avance','practica','guia'].includes(v)) show(v);
   if(!cfg){ show('guia'); openAjustes(); }
 })();

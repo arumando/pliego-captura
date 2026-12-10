@@ -1,0 +1,16 @@
+{
+  "name": "Pliego Captura",
+  "short_name": "Pliego",
+  "description": "Captura de ejemplares de herbario en Darwin Core, sin conexión.",
+  "lang": "es",
+  "start_url": "./#captura",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#2f6b45",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

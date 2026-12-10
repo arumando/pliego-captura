@@ -5,7 +5,9 @@ Herramienta web para capturar ejemplares de herbario en el estándar Darwin Core
 - Captura guiada en 7 pasos, con ayuda en cada campo.
 - Guía para leer un pliego y glosario de abreviaturas.
 - Práctica con pliegos públicos de Oaxaca publicados en GBIF.
-- Exportación para Symbiota (CSV Darwin Core), ZIP con fotos y etiquetas imprimibles.
+- Exportación para Symbiota (CSV Darwin Core), ZIP con fotos y etiquetas imprimibles, con un resumen de pendientes antes de exportar.
+- Protección del trabajo: aviso de cambios sin guardar, borrador automático, recordatorio de respaldo y restauración que compara versiones.
+- Funciona sin conexión después de abrirla una vez con internet, y se puede instalar como aplicación.
 
 Los datos se guardan solo en el navegador de quien usa la página; no se envían a ningún servidor.
 
