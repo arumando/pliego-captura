@@ -3,7 +3,7 @@
    - La página principal se pide primero a la red (para recibir actualizaciones) y, sin conexión, sale de la caché.
    - Los demás archivos propios salen de la caché.
    - Las consultas a GBIF nunca se guardan: van siempre a la red. */
-const VERSION = 'pliego-v3';
+const VERSION = 'pliego-v4';
 const APP = ['./', './index.html', './jszip.min.js', './manifest.webmanifest', './icono.svg', './icono-192.png', './icono-512.png',
   './fuentes/plex.woff', './fuentes/plex-i.woff', './fuentes/serif.woff', './fuentes/serif-i.woff'];
 

@@ -117,7 +117,7 @@ legend{font-weight:600;font-size:14px;padding-right:10px}
 .msg.error{background:var(--err-soft);color:var(--err)}
 .msg.ok{background:var(--accent-soft);color:var(--accent)}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px}
-.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+.check input{width:18px;height:18px;flex:none;margin-top:2px;accent-color:var(--accent)}
 .private{background:var(--warn-soft);border-radius:var(--r);padding:12px 14px;margin-top:12px}
 .private p{margin:0 0 8px;font-size:13px;color:var(--warn)}
 .savebar{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 26px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 -26px}
@@ -425,7 +425,7 @@ dialog .acts .away{margin-right:auto;border-color:transparent;background:none;co
     <p id="exp-n"></p>
     <div class="exp">
       <button data-x="symbiota"><b>CSV para Symbiota (Red de Herbarios Mexicanos)</b><span>Datos completos en Darwin Core. Las especies sensibles van con localitySecurity = 1 para que el portal oculte su localidad.</span></button>
-      <button data-x="publico"><b>CSV público para GBIF</b><span>Coordenadas de ejemplares sensibles redondeadas a 0.1° y localidad retirada. Nunca incluye usos tradicionales.</span></button>
+      <button data-x="publico"><b>CSV público para GBIF</b><span>En ejemplares sensibles: coordenadas redondeadas a 0.1° y sin municipio, localidad, elevación, hábitat, notas ni foto. Nunca incluye usos tradicionales.</span></button>
       <button data-x="zip"><b>ZIP con fotos y CSV de Symbiota</b><span>Fotos nombradas con el número de catálogo, listas para el cargador de imágenes.</span></button>
       <button data-x="etiquetas"><b>Imprimir etiquetas</b><span>Etiquetas de herbario de los ejemplares de la lista actual, dos por fila.</span></button>
       <button data-x="respaldo"><b>Respaldo completo (JSON)</b><span>Incluye fotos, historial y campos privados, como usos tradicionales. Para pasar el trabajo a otra computadora. No lo compartas fuera del herbario.</span></button>
@@ -628,6 +628,9 @@ function parseElev(s){
 }
 
 /* ---------- Validación (avisa; nunca corrige el dato verbatim) ---------- */
+// Familias con muchas especies en riesgo. Es una sugerencia para revisar, no una consulta a la norma.
+const SENS_FAM = /^(Orchidaceae|Cactaceae|Zamiaceae)$/i;
+const SENS_FAM_TXT = {orchidaceae:'orquídeas', cactaceae:'cactáceas', zamiaceae:'cícadas'};
 function validate(r){
   const out = [];
   const A = (k,msg)=>out.push({k,lv:'aviso',msg});
@@ -666,6 +669,7 @@ function validate(r){
   if(el!=null && (isNaN(el)||el<-10||el>4000)) A('minimumElevationInMeters','Elevación fuera de lo esperado en Oaxaca (0 a 3 750 m aprox.).');
   if(r.verbatimElevation && el==null) A('minimumElevationInMeters','Hay elevación verbatim sin convertir a metros.');
   if(!r.municipality && /oaxaca/i.test(r.stateProvince||'')) A('municipality','Sin municipio.');
+  if(!r.localitySecurity && SENS_FAM.test((r.family||'').trim())) A('localitySecurity',`Las ${SENS_FAM_TXT[(r.family||'').trim().toLowerCase()]||'especies de esta familia'} suelen estar protegidas (NOM-059-SEMARNAT-2010). Revisa si hay que marcar “Ocultar el lugar al publicar”.`);
   if(r.usos && !r.usosConsent) A('usos','Hay usos tradicionales sin indicar consentimiento para publicarlos: no se exportarán.');
   return out;
 }
@@ -742,7 +746,7 @@ const TIPS = {
 };
 let step = 0, fromReview = false;
 function guided(){ try{ return localStorage.getItem('pliego-guiado')!=='no'; }catch(e){ return true; } }
-function groupOf(k){ return k==='usos' ? 'Comunidad' : (FIELDS.find(f=>f.k===k)||{}).g; }
+function groupOf(k){ return k==='usos' ? 'Comunidad' : k==='localitySecurity' ? 'Lugar' : (FIELDS.find(f=>f.k===k)||{}).g; }
 function renderForm(){
   const r = cur;
   const groups = [...new Set(FIELDS.map(f=>f.g))];
@@ -759,7 +763,7 @@ function renderForm(){
       ${['Planta','Colecta','Lugar'].includes(g)?`<button type="button" class="btn sm abrev-b" data-abrev>¿Qué significa una abreviatura?</button>`:''}
       <div class="grid">${main.map(f=>fieldHTML(f,r,msgs)).join('')}</div>
       ${adv.length?`<details class="more" ${adv.some(f=>r[f.k] && r[f.k]!==f.def)?'open':''}><summary>Más datos (solo si la etiqueta los trae)</summary><div class="grid">${adv.map(f=>fieldHTML(f,r,msgs)).join('')}</div></details>`:''}
-      ${g==='Lugar'?`<div class="private" style="background:var(--accent-soft)"><label class="check"><input type="checkbox" name="localitySecurity" ${r.localitySecurity?'checked':''}><span><b>Ocultar el lugar al publicar.</b> Márcalo si es una orquídea, cactácea u otra especie en riesgo (NOM-059-SEMARNAT-2010), o si el herbario o la comunidad lo piden. Si dudas, márcalo y avisa a revisión.</span></label></div>`:''}
+      ${g==='Lugar'?`<div class="private" style="background:var(--accent-soft)"><label class="check"><input type="checkbox" id="f-localitySecurity" name="localitySecurity" ${r.localitySecurity?'checked':''}><span><b>Ocultar el lugar al publicar.</b> Márcalo si es una orquídea, cactácea u otra especie en riesgo (NOM-059-SEMARNAT-2010), o si el herbario o la comunidad lo piden. Si dudas, márcalo y avisa a revisión.</span></label>${msgs.filter(x=>x.k==='localitySecurity').map(x=>`<div class="msg ${x.lv}">${esc(x.msg)}</div>`).join('')}</div>`:''}
     </fieldset>`;
   };
   const stepper = G ? `<ol class="steps" aria-label="Pasos de la captura">${STEPS.map((s,i)=>{const w=all.some(m=>groupOf(m.k)===s), e=all.some(m=>groupOf(m.k)===s&&m.lv==='error'); return `<li><button type="button" data-step="${i}" aria-current="${i===step?'step':'false'}"><span class="sn">${i+1}</span><span class="sl">${esc(s)}</span>${w&&s!=='Revisar'&&(!isNew||r._touched)?`<span class="wd ${e?'err':''}" title="${e?'Tiene algo por corregir':'Tiene avisos'}"></span>`:''}</button></li>`}).join('')}</ol><p class="step-now" aria-hidden="true">Paso ${step+1} de ${STEPS.length}: <b>${esc(STEPS[step])}</b></p>` : '';
@@ -1002,17 +1006,27 @@ function comparePractice(fd){
 
 /* ---------- Exportación ---------- */
 const DWC = ['institutionCode','collectionCode','catalogNumber','basisOfRecord','family','scientificName','scientificNameAuthorship','identifiedBy','dateIdentified','vernacularName','recordedBy','recordNumber','eventDate','verbatimEventDate','country','stateProvince','municipality','locality','decimalLatitude','decimalLongitude','geodeticDatum','verbatimCoordinates','verbatimElevation','minimumElevationInMeters','habitat','verbatimAttributes','reproductiveCondition','establishmentMeans','associatedTaxa','occurrenceRemarks','localitySecurity','localitySecurityReason','associatedMedia','modified'];
+// CSV público: dos columnas Darwin Core más para declarar qué se retiró y qué se generalizó
+const DWC_PUB = [...DWC, 'informationWithheld', 'dataGeneralizations'];
 function row(r, mode){
   const o = {...r, basisOfRecord:'PreservedSpecimen', geodeticDatum: r.decimalLatitude?'WGS84':'', modified:(r.updated||'').slice(0,10),
     associatedMedia: r.hasPhoto ? photoName(r) : '', localitySecurity: r.localitySecurity?1:0,
     localitySecurityReason: r.localitySecurity ? 'Especie sensible o a petición del herbario' : ''};
-  if(r.usos && r.usosConsent) o.occurrenceRemarks = [r.occurrenceRemarks, 'Usos (con consentimiento): '+r.usos].filter(Boolean).join(' | ');
+  if(r.usos && r.usosConsent && mode!=='publico') o.occurrenceRemarks = [r.occurrenceRemarks, 'Usos (con consentimiento): '+r.usos].filter(Boolean).join(' | ');
   if(mode==='publico' && r.localitySecurity){
     o.decimalLatitude = r.decimalLatitude ? (+r.decimalLatitude).toFixed(1) : '';
     o.decimalLongitude = r.decimalLongitude ? (+r.decimalLongitude).toFixed(1) : '';
-    o.locality = '[Localidad protegida]'; o.verbatimCoordinates=''; o.habitat='';
+    o.locality = '[Localidad protegida]';
+    // Fase C: campos que, combinados con el punto redondeado, permiten ubicar la población.
+    // Como recomienda GBIF (Chapman 2020, sección 3), el texto retirado se sustituye por una marca en vez de dejarse vacío.
+    const RET = '[Retirado: ejemplar sensible]';
+    for(const k of ['municipality','verbatimCoordinates','verbatimElevation','habitat','occurrenceRemarks']) o[k] = o[k] ? RET : '';
+    o.minimumElevationInMeters=''; o.associatedMedia='';  // campos numéricos o de archivo: solo pueden ir vacíos
+    const dec = v => { const m = String(v||'').match(/\.(\d+)/); return m ? m[1].length : 0; };
+    o.informationWithheld = 'Ejemplar sensible (especie en riesgo o a petición del herbario): se retiraron municipio, localidad, coordenadas originales, elevación, hábitat, notas y fotografía. Disponibles a solicitud al herbario.';
+    o.dataGeneralizations = r.decimalLatitude ? `Coordenadas redondeadas a 0.1 grados (unos 11 km). Precisión original: ${Math.max(dec(r.decimalLatitude),dec(r.decimalLongitude))} decimales.` : '';
   }
-  return DWC.map(k=>o[k]??'');
+  return (mode==='publico' ? DWC_PUB : DWC).map(k=>o[k]??'');
 }
 const photoName = r => (r.catalogNumber||r.id).replace(/[^\w.-]+/g,'_') + '.jpg';
 function csv(rows){ return '﻿' + rows.map(r=>r.map(v=>{ v=String(v??''); return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(',')).join('\r\n'); }
@@ -1027,7 +1041,7 @@ async function preExport(x, list){
   if(fuera) items.push(`${pl(fuera,'borrador queda','borradores quedan')} fuera porque no están terminados.`);
   if(conAv.length) items.push(`${pl(conAv.length,'ejemplar tiene','ejemplares tienen')} avisos sin atender: ${conAv.slice(0,4).map(r=>r.catalogNumber).join(', ')}${conAv.length>4?'…':''}`);
   if(sinRev.length) items.push(`${pl(sinRev.length,'ejemplar no ha','ejemplares no han')} pasado por revisión.`);
-  if(x==='publico'){ const n = list.filter(r=>r.localitySecurity).length; if(n) items.push(`${pl(n,'ejemplar sensible sale','ejemplares sensibles salen')} con la localidad retirada y las coordenadas redondeadas.`); }
+  if(x==='publico'){ const n = list.filter(r=>r.localitySecurity).length; if(n) items.push(`${pl(n,'ejemplar sensible sale','ejemplares sensibles salen')} sin municipio, localidad, elevación, hábitat, notas ni foto, y con las coordenadas redondeadas.`); }
   if(!list.length){ toast('No hay ejemplares terminados para exportar. Guarda al menos uno.'); return false; }
   if(!items.length) return true;
   return await ask('Antes de exportar', `Se van a exportar ${pl(list.length,'ejemplar','ejemplares')}. Revisa esto:`,
@@ -1038,7 +1052,7 @@ async function doExport(x){
   if(['symbiota','publico','zip'].includes(x) && !await preExport(x, list)) return;
   const pre = `${(cfg&&cfg.inst)||'pliego'}_${stamp()}`;
   if(x==='symbiota'||x==='publico'){
-    download(`${pre}_${x}.csv`, new Blob([csv([DWC, ...list.map(r=>row(r,x))])],{type:'text/csv;charset=utf-8'}));
+    download(`${pre}_${x}.csv`, new Blob([csv([x==='publico'?DWC_PUB:DWC, ...list.map(r=>row(r,x))])],{type:'text/csv;charset=utf-8'}));
     toast(`${list.length} ejemplares exportados`);
   } else if(x==='zip'){
     if(!window.JSZip){ toast('No se pudo cargar el módulo del ZIP. Recarga la página e intenta de nuevo.'); return; }
@@ -1238,8 +1252,8 @@ $('#form').addEventListener('change',e=>{ if(e.target.name){ cur = readForm(); c
 function goStep(i, focusKey){
   cur = readForm(); step = Math.max(0, Math.min(STEPS.length-1, i)); if(step===STEPS.length-1) fromReview = false; renderForm();
   const el = focusKey ? document.getElementById('f-'+focusKey) : $('#form fieldset:not([hidden]) input, #form fieldset:not([hidden]) textarea');
-  if(el){ const d = el.closest('details'); if(d) d.open = true; el.focus({preventScroll:true}); }
   $('#c-form').scrollTop = 0;
+  if(el){ const d = el.closest('details'); if(d) d.open = true; el.focus({preventScroll:true}); if(focusKey) (el.closest('.f,.private')||el).scrollIntoView({block:'center'}); }
 }
 $('#form').addEventListener('focusin',e=>{
   const k = (e.target.id||'').replace(/^f-/,''); const f = FIELDS.find(x=>x.k===k); const box = $('#fhelp');
